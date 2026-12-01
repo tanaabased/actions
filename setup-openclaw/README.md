@@ -233,9 +233,12 @@ when you need the raw log file.
 
 ### `openclaw-diagnostics`
 
-Report the OpenClaw version, configuration validity, and bounded, redacted gateway
-evidence, including the last completed stage and selected source after incomplete
-setup. Use `--exit-code` to retain the failure that prompted diagnostics.
+Report OpenClaw version, configuration validity, and bounded, redacted Gateway
+evidence. Diagnostics show which files survived and report setup progress even
+when workspace cleanup has run. Use `--run-id` to prefer matching terminal
+failures before recent log output. Without matching evidence, “first observed
+Gateway error” offers clues, not proof of root cause. Use `--exit-code` to
+retain original failure status.
 
 ```sh
 openclaw-diagnostics [options]
@@ -246,6 +249,7 @@ openclaw-diagnostics [options]
 | `--profile <name>`   | Saved profile, then `OPENCLAW_PROFILE`     | Select and verify the isolated profile.                        |
 | `--workspace <path>` | Saved workspace, then `OPENCLAW_WORKSPACE` | Select and verify the absolute agent workspace.                |
 | `--state-dir <path>` | `SETUP_OPENCLAW_STATE_DIR`                 | Absolute directory containing helper state and saved context.  |
+| `--run-id <id>`      | —                                          | Prefer terminal Gateway failures matching this OpenClaw run.   |
 | `--exit-code <code>` | `0`                                        | Exit with this integer from `0` through `255` after reporting. |
 | `--debug`            | `SETUP_OPENCLAW_DEBUG` or `auto`           | Enable verbose diagnostic detail.                              |
 | `-h`, `--help`       | —                                          | Display command help.                                          |

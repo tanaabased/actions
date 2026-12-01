@@ -121,7 +121,7 @@ grep -Fq 'startup stopped: token=[REDACTED]' "$test_root/output"
 if grep -Fq diagnostic-sentinel-secret "$test_root/output"; then exit 1; fi
 test ! -f "$pid_path"
 
-printf '%s\n' 'token="fixture' 'warn diagnostic-sentinel-secret"' 'warn: gateway unavailable' > "$gateway_log_path"
+printf '%s\n' 'token="fixture' 'warn diagnostic-sentinel-secret"' 'warn: gateway unavailable' 'warn: token=diagnostic-sentinel-secret' > "$gateway_log_path"
 # The readiness excerpt starts in the middle of a multiline value.
 {
   echo 'token="fixture'
@@ -143,9 +143,9 @@ for setting in auto true false; do
     grep -Fq '[REDACTED]' "$test_root/output"
     if grep -Fq 'diagnostic-sentinel-secret' "$test_root/output"; then exit 1; fi
     if [[ "$setting" == true || ( "$setting" == auto && "$runner_debug" == 1 ) ]]; then
-      grep -Fq 'gateway log:' "$test_root/output"
+      grep -Eq 'gateway log: [0-9]+ bytes' "$test_root/output"
     else
-      if grep -Fq 'gateway log:' "$test_root/output"; then exit 1; fi
+      if grep -Eq 'gateway log: [0-9]+ bytes' "$test_root/output"; then exit 1; fi
     fi
   done
 done

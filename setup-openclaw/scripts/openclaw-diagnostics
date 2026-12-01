@@ -10,6 +10,7 @@ profile=''
 workspace=''
 state_dir="${SETUP_OPENCLAW_STATE_DIR:-}"
 diagnostic_exit_code=0
+run_id=''
 debug_setting="${SETUP_OPENCLAW_DEBUG:-auto}"
 
 usage() {
@@ -20,6 +21,7 @@ Options:
   --profile <name>                  selects the isolated OpenClaw profile
   --workspace <path>                verifies the isolated agent workspace
   --state-dir <path>                locates isolated OpenClaw and process state
+  --run-id <id>                     prefers terminal failures for this OpenClaw run
   --exit-code <code>                exits with an original failure code after reporting [default: 0]
   --debug                           enables verbose diagnostic detail
   -h, --help                        displays this help message
@@ -28,12 +30,16 @@ EOF
 
 while (($# > 0)); do
   case "$1" in
-    --profile | --workspace | --state-dir | --exit-code)
+    --profile | --workspace | --state-dir | --run-id | --exit-code)
       (($# >= 2)) || error "$1 requires a value" 2
       case "$1" in
         --profile) profile="$2" ;;
         --workspace) workspace="$2" ;;
         --state-dir) state_dir="$2" ;;
+        --run-id)
+          [[ -n "$2" && "$2" != --* ]] || error '--run-id requires a value' 2
+          run_id="$2"
+          ;;
         --exit-code) diagnostic_exit_code="$2" ;;
       esac
       shift 2
@@ -54,41 +60,76 @@ while (($# > 0)); do
   esac
 done
 
-if [[ ! "$diagnostic_exit_code" =~ ^[0-9]+$ ]] || ((10#$diagnostic_exit_code > 255)); then
-  error "exit-code must be an integer from 0 through 255: $diagnostic_exit_code" 2
+if [[ ! "$diagnostic_exit_code" =~ ^0*[0-9]{1,3}$ ]] || ((10#$diagnostic_exit_code > 255)); then
+  error 'exit-code must be an integer from 0 through 255' 2
 fi
 trap 'status=$?; trap - EXIT; if ((10#$diagnostic_exit_code != 0)); then exit "$diagnostic_exit_code"; else exit "$status"; fi' EXIT
 require_github_actions
 configure_debug "$debug_setting"
+# Resolve state before reading its saved context, even if setup never created one.
+state_dir="$(configure_context '' '' "$state_dir" inspect; printf '%s\n' "$state_dir")"
+context_path="$state_dir/context"
+[[ ! -L "$context_path" && ( ! -e "$context_path" || -f "$context_path" ) ]] ||
+  error 'saved context is not a regular file'
 resolve_saved_context
 configure_context "$profile" "$workspace" "$state_dir" inspect
+
+availability() {
+  local label="$1"
+  shift
+  if "$@"; then
+    printf '%s: available\n' "$label" >&2
+  else
+    printf '%s: unavailable\n' "$label" >&2
+  fi
+}
+
+regular_state_file() {
+  [[ -f "$1" && ! -L "$1" && ! -L "$(dirname "$1")" ]]
+}
+
+printf 'OpenClaw diagnostics\n' >&2
+availability 'saved context' regular_state_file "$context_path"
+availability 'workspace' test -d "$workspace"
+availability 'config file' regular_state_file "$openclaw_config_path"
+availability 'gateway log' regular_state_file "$gateway_log_path"
 if [[ -f "$context_path" ]]; then
   verify_context
 else
   printf 'setup context: incomplete\n' >&2
 fi
-export SETUP_OPENCLAW_STATE_DIR="$state_dir"
-node "$command_dir/lib/setup-progress.mjs" report
 
-printf 'OpenClaw diagnostics\n' >&2
-if ! run_openclaw --version 2>&1 | redact_stream >&2; then
+export SETUP_OPENCLAW_STATE_DIR="$state_dir"
+if regular_state_file "$state_dir/setup-progress.json"; then
+  node "$command_dir/lib/setup-progress.mjs" report || error_message 'setup progress unavailable'
+else
+  printf 'setup progress: unavailable\n' >&2
+fi
+
+version_info() {
+  if [[ -n "$profile" ]]; then run_openclaw --version; else command openclaw --version; fi
+}
+
+if ! version_info 2>&1 | redact_stream --omit-payloads >&2; then
   error_message 'OpenClaw version inspection failed'
 fi
 
-if [[ -f "$openclaw_config_path" ]]; then
-  set +e
-  validation_report="$(run_openclaw config validate --json 2>&1)"
-  validation_status=$?
-  set -e
-  if ((validation_status == 0)); then
+if [[ -n "$profile" ]] && regular_state_file "$openclaw_config_path"; then
+  if run_openclaw config validate --json >/dev/null 2>&1; then
     printf 'configuration: valid\n' >&2
   else
     printf 'configuration: invalid\n' >&2
-    printf '%s\n' "$validation_report" | redact_stream | tail -n 20 | tail -c 8192 >&2 || error_message 'configuration diagnostic output unavailable'
   fi
 else
   printf 'configuration: unavailable\n' >&2
 fi
-print_gateway_diagnostics || error_message 'gateway diagnostic output unavailable'
+
+if [[ ! -L "$gateway_state_dir" ]]; then
+  if regular_state_file "$gateway_log_path"; then
+    node "$command_dir/lib/first-gateway-error.mjs" "$run_id" < "$gateway_log_path" >&2 ||
+      error_message 'first Gateway failure summary unavailable'
+  fi
+  print_gateway_diagnostics || error_message 'gateway diagnostic output unavailable'
+fi
 
 exit "$diagnostic_exit_code"

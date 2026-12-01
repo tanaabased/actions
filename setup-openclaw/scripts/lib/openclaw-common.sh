@@ -65,10 +65,14 @@ configure_context() {
   local requested_state_dir="$3"
   local create_paths="${4:-false}"
 
-  [[ -n "$requested_profile" ]] || error '--profile is required' 2
-  [[ "$requested_profile" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || error "profile contains unsupported characters: $requested_profile" 2
-  [[ "$requested_profile" != 'default' ]] || error 'profile must name an isolated non-default profile' 2
-  [[ "$requested_workspace" == /* && "$requested_workspace" != '/' ]] || error "workspace must be an absolute non-root path: $requested_workspace" 2
+  if [[ "$create_paths" != inspect || -n "$requested_profile" ]]; then
+    [[ -n "$requested_profile" ]] || error '--profile is required' 2
+    [[ "$requested_profile" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || error 'profile contains unsupported characters' 2
+    [[ "$requested_profile" != 'default' ]] || error 'profile must name an isolated non-default profile' 2
+  fi
+  if [[ "$create_paths" != inspect || -n "$requested_workspace" ]]; then
+    [[ "$requested_workspace" == /* && "$requested_workspace" != '/' ]] || error 'workspace must be an absolute non-root path' 2
+  fi
   [[ "$requested_state_dir" == /* && "$requested_state_dir" != '/' ]] || error "state directory must be an absolute non-root path: $requested_state_dir" 2
   [[ "$requested_workspace" != *$'\n'* && "$requested_state_dir" != *$'\n'* ]] || error 'workspace and state directory must not contain newlines' 2
 
@@ -82,7 +86,8 @@ configure_context() {
 
   profile="$requested_profile"
   if [[ "$create_paths" == inspect ]]; then
-    workspace="$(diagnostic_path "$requested_workspace")"
+    workspace=''
+    if [[ -n "$requested_workspace" ]]; then workspace="$(diagnostic_path "$requested_workspace")"; fi
     state_dir="$(diagnostic_path "$requested_state_dir")"
   else
     workspace="$(cd "$requested_workspace" && pwd -P)"
@@ -175,12 +180,12 @@ run_openclaw() {
 redact_stream() {
   # Supplied by each executable entrypoint.
   # shellcheck disable=SC2154
-  node "$command_dir/lib/redact-stream.mjs"
+  node "$command_dir/lib/redact-stream.mjs" "$@"
 }
 
 read_gateway_pid() {
   pid_path="$gateway_state_dir/gateway.pid"
-  [[ -f "$pid_path" ]] || return 1
+  [[ -f "$pid_path" && ! -L "$pid_path" ]] || return 1
   gateway_pid="$(sed -n '1p' "$pid_path")"
   [[ "$gateway_pid" =~ ^[1-9][0-9]{0,9}$ ]] || return 1
   ((gateway_pid > 1 && gateway_pid <= 2147483647)) || return 1
@@ -212,22 +217,22 @@ print_gateway_diagnostics() {
     printf 'gateway process: stopped\n' >&2
   fi
 
-  if [[ -f "$call_log_path" ]]; then
+  if [[ -f "$call_log_path" && ! -L "$call_log_path" ]]; then
     printf 'latest readiness failure:\n' >&2
-    redact_stream < "$call_log_path" | tail -n 20 | tail -c 8192 >&2 || error_message 'readiness diagnostic output unavailable'
+    redact_stream --omit-payloads < "$call_log_path" | tail -n 20 | tail -c 8192 >&2 || error_message 'readiness diagnostic output unavailable'
   fi
-  if [[ -f "$log_path" ]]; then
+  if [[ -f "$log_path" && ! -L "$log_path" ]]; then
     printf 'recent gateway warnings and errors:\n' >&2
     # Multiline redaction needs the full stream before warnings or tails are selected.
     local warnings
-    warnings="$(redact_stream < "$log_path" \
+    warnings="$(redact_stream --omit-payloads < "$log_path" \
       | grep -E '(^|[^[:alpha:]])(warn|WARN|error|ERROR|fatal|FATAL)([^[:alpha:]]|$)' \
       | tail -n 40 | tail -c 8192)" || true
     if [[ -n "$warnings" ]]; then
       printf '%s\n' "$warnings" >&2
     elif [[ "${debug_enabled:-false}" == 'true' ]]; then
       printf 'recent gateway output (redacted):\n' >&2
-      redact_stream < "$log_path" | tail -n 20 | tail -c 8192 >&2 || error_message 'gateway diagnostic output unavailable'
+      redact_stream --omit-payloads < "$log_path" | tail -n 20 | tail -c 8192 >&2 || error_message 'gateway diagnostic output unavailable'
     fi
     if [[ "${debug_enabled:-false}" == 'true' ]]; then
       printf 'gateway log: %s bytes at %s\n' "$(wc -c < "$log_path" | tr -d ' ')" "$log_path" >&2
