@@ -115,11 +115,14 @@ if ! version_info 2>&1 | redact_stream --omit-payloads >&2; then
 fi
 
 if [[ -n "$profile" ]] && regular_state_file "$openclaw_config_path"; then
-  if run_openclaw config validate --json >/dev/null 2>&1; then
+  if validation_output="$(run_openclaw config validate --json 2>&1)"; then
     printf 'configuration: valid\n' >&2
+  elif [[ "$validation_output" == *'Unrecognized key:'* ]]; then
+    printf 'configuration: invalid (unrecognized config key)\n' >&2
   else
     printf 'configuration: invalid\n' >&2
   fi
+  unset validation_output
 else
   printf 'configuration: unavailable\n' >&2
 fi
