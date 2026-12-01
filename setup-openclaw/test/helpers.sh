@@ -26,7 +26,11 @@ cat > "$test_root/bin/openclaw" <<'SH'
 case "$*" in
   *'config get gateway.port') echo 19876 ;;
   *'gateway run'*) printf 'startup stopped: token=diagnostic-sentinel-secret\n'; sleep 1; exit 42 ;;
-  *'config validate --json') echo 'error: token=diagnostic-sentinel-secret'; exit 17 ;;
+  *'config validate --json')
+    printf '%s\n' '{"ok":false,"issues":[{"path":"skills","message":"Unrecognized key: \"workshop\""},{"path":"diagnostic-sentinel-key","message":"Unexpected value diagnostic-sentinel-secret"}]}'
+    printf '%s\n' 'validator detail: diagnostic-sentinel-stderr' >&2
+    exit 17
+    ;;
   *'--version') echo fixture ;;
   *) exit 99 ;;
 esac
@@ -46,6 +50,17 @@ done
 gateway_log_path="$(bash "$command_dir/openclaw-gateway" log-path "${context[@]}" 2> "$test_root/log-path-error")"
 test "$gateway_log_path" = "$test_root/state/gateway/gateway.log"
 test ! -s "$test_root/log-path-error"
+
+# Validation can fail before Gateway creates any log.
+test ! -e "$gateway_log_path"
+status=0
+bash "$command_dir/openclaw-diagnostics" \
+  "${context[@]}" --exit-code 23 > "$test_root/output" 2>&1 || status=$?
+test "$status" = 23
+grep -Fxq 'gateway log: unavailable' "$test_root/output"
+grep -Fxq 'configuration: invalid (unrecognized config key)' "$test_root/output"
+if grep -Eq 'workshop|diagnostic-sentinel-(key|secret|stderr)' "$test_root/output"; then exit 1; fi
+
 configure_debug false
 test "$OPENCLAW_LOG_LEVEL" = warn
 OPENCLAW_LOG_LEVEL=debug
@@ -121,7 +136,7 @@ grep -Fq 'startup stopped: token=[REDACTED]' "$test_root/output"
 if grep -Fq diagnostic-sentinel-secret "$test_root/output"; then exit 1; fi
 test ! -f "$pid_path"
 
-printf '%s\n' 'token="fixture' 'warn diagnostic-sentinel-secret"' 'warn: gateway unavailable' > "$gateway_log_path"
+printf '%s\n' 'token="fixture' 'warn diagnostic-sentinel-secret"' 'warn: gateway unavailable' 'warn: token=diagnostic-sentinel-secret' > "$gateway_log_path"
 # The readiness excerpt starts in the middle of a multiline value.
 {
   echo 'token="fixture'
@@ -143,9 +158,9 @@ for setting in auto true false; do
     grep -Fq '[REDACTED]' "$test_root/output"
     if grep -Fq 'diagnostic-sentinel-secret' "$test_root/output"; then exit 1; fi
     if [[ "$setting" == true || ( "$setting" == auto && "$runner_debug" == 1 ) ]]; then
-      grep -Fq 'gateway log:' "$test_root/output"
+      grep -Eq 'gateway log: [0-9]+ bytes' "$test_root/output"
     else
-      if grep -Fq 'gateway log:' "$test_root/output"; then exit 1; fi
+      if grep -Eq 'gateway log: [0-9]+ bytes' "$test_root/output"; then exit 1; fi
     fi
   done
 done

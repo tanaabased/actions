@@ -19,7 +19,11 @@ export function redact(input, environment = process.env) {
 }
 
 /** Frame before redaction so split tokens, UTF-8 and multiline private keys cannot leak. */
-export async function* redactedLines(stream, environment = process.env) {
+export async function* redactedLines(
+  stream,
+  environment = process.env,
+  { omitPayloads = false } = {},
+) {
   const fragments = Object.entries(environment)
     .filter(
       ([name, value]) =>
@@ -55,6 +59,19 @@ export async function* redactedLines(stream, environment = process.env) {
       privateKey = marker[1] === 'BEGIN';
     const assignment =
       /(?:authorization|token|password|secret|api[-_]?key|apikey|access[-_]?key|credential)"?\s*[:=]\s*(["'])/gi;
+    const payload =
+      /(?:^|[\s,{])["']?(?:prompt|systemPrompt|config|configuration|environment|env)["']?\s*[:=]\s*(["'])?/i;
+    const payloadMatch = omitPayloads && payload.exec(line);
+    if (payloadMatch) {
+      const delimiter = payloadMatch[1];
+      if (
+        delimiter &&
+        closingQuote(line.slice(payloadMatch.index + payloadMatch[0].length), delimiter) < 0
+      ) {
+        quote = delimiter;
+      }
+      line = line.slice(0, payloadMatch.index) + ' [diagnostic payload omitted]';
+    }
     for (const match of line.matchAll(assignment)) {
       if (closingQuote(line.slice(match.index + match[0].length), match[1]) < 0) {
         quote = match[1];
