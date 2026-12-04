@@ -29,6 +29,7 @@ function shellBlock(id) {
 function fixture(run) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'openclaw-contract-')));
   try {
+    writeFileSync(join(directory, 'package.json'), '{"type":"commonjs"}');
     return run(directory);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -47,6 +48,9 @@ function environment(directory) {
     RUNNER_TEMP: directory,
     GITHUB_OUTPUT: join(directory, 'outputs'),
     GITHUB_ENV: join(directory, 'environment'),
+    OPENCLAW_HOME: '',
+    OPENCLAW_STATE_DIR: '',
+    OPENCLAW_CONFIG_PATH: '',
     OPENCLAW_PROFILE: 'contract',
     OPENCLAW_WORKSPACE: join(directory, 'workspace'),
     SETUP_OPENCLAW_STATE_DIR: join(directory, 'state'),
@@ -70,10 +74,14 @@ function mockOpenclaw(directory, env) {
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.CALLS, JSON.stringify(args)+'\\n');
-if (args[0] !== '--profile' || args[1] !== 'contract') process.exit(91);
+const path = require('node:path');
+if (process.env.EXPECT_DEFAULT) {
+  if (args.includes('--profile') || ['OPENCLAW_PROFILE', 'OPENCLAW_STATE_DIR', 'OPENCLAW_CONFIG_PATH'].some(key => key in process.env)) process.exit(92);
+} else if (args[0] !== '--profile' || args[1] !== 'contract') process.exit(91);
 if (args.includes('onboard')) {
-  fs.mkdirSync(process.env.OPENCLAW_STATE_DIR, {recursive:true});
-  fs.writeFileSync(process.env.OPENCLAW_CONFIG_PATH, '{}');
+  const state = process.env.OPENCLAW_STATE_DIR || path.join(process.env.HOME, '.openclaw');
+  fs.mkdirSync(state, {recursive:true});
+  fs.writeFileSync(process.env.OPENCLAW_CONFIG_PATH || path.join(state, 'openclaw.json'), '{}');
 }
 if (args.includes('validate')) {
   if (process.env.FAIL_VALIDATE) { console.error(process.env.OPENAI_API_KEY); process.exit(17); }
@@ -185,6 +193,8 @@ test('run mode provides helpers, executes multiline commands, preserves failure,
 test('workspace-only setup on the system Bash onboards the selected workspace', () =>
   fixture((directory) => {
     const env = environment(directory);
+    delete env.OPENCLAW_PROFILE;
+    env.EXPECT_DEFAULT = '1';
     mockOpenclaw(directory, env);
     env.SETUP_WORKSPACE = env.OPENCLAW_WORKSPACE;
     env.HARNESS_MODE = 'setup';
@@ -198,6 +208,18 @@ test('workspace-only setup on the system Bash onboards the selected workspace', 
     const onboard = calls.find((args) => args.includes('onboard'));
     assert.ok(onboard.includes('--workspace'));
     assert.equal(onboard[onboard.indexOf('--workspace') + 1], env.SETUP_WORKSPACE);
+    assert.ok(existsSync(join(env.HOME, '.openclaw/openclaw.json')));
+    assert.equal(existsSync(join(env.SETUP_OPENCLAW_STATE_DIR, 'openclaw')), false);
+    assert.doesNotMatch(
+      readFileSync(env.GITHUB_ENV, 'utf8'),
+      /^OPENCLAW_(PROFILE|STATE_DIR|CONFIG_PATH)=/m,
+    );
+    const diagnostic = spawnSync('/bin/bash', [join(root, 'scripts/openclaw-diagnostics')], {
+      env: { ...env, OPENCLAW_PROFILE: 'stale', OPENCLAW_STATE_DIR: '/stale' },
+      encoding: 'utf8',
+    });
+    assert.equal(diagnostic.status, 0, diagnostic.stderr);
+    assert.match(diagnostic.stderr, /configuration: valid/);
   }));
 
 test('action setup emits boolean inputs as bare helper switches', () =>
@@ -430,12 +452,12 @@ else { console.error('token=dependency-sentinel');process.exit(29); }
     assert.equal(saved.current, 'dependencies');
     assert.equal(existsSync(selection), false);
   }));
-
-test('action defaults establish a valid isolated context before run commands', () =>
+test('action defaults report normal paths without creating or exporting OpenClaw state', () =>
   fixture((directory) => {
     const env = environment(directory);
+    delete env.OPENCLAW_PROFILE;
     const result = spawnSync('bash', ['-eo', 'pipefail', '-c', shellBlock('context')], {
-      env,
+      env: { ...env, PROFILE_INPUT: '' },
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, result.stderr);
@@ -445,11 +467,12 @@ test('action defaults establish a valid isolated context before run commands', (
         .split('\n')
         .map((line) => line.split(/=(.*)/s).slice(0, 2)),
     );
-    assert.match(outputs.profile, /^[A-Za-z0-9][A-Za-z0-9_-]*$/);
+    assert.equal(outputs.profile, '');
     assert.ok(outputs['state-dir'].startsWith(directory));
-    assert.equal(outputs['config-path'], `${outputs['state-dir']}/openclaw/openclaw.json`);
-    assert.equal(existsSync(outputs['config-path']), false);
+    assert.equal(outputs['config-path'], join(env.HOME, '.openclaw/openclaw.json'));
+    assert.equal(existsSync(join(env.HOME, '.openclaw')), false);
     const exported = readFileSync(env.GITHUB_ENV, 'utf8');
+    assert.doesNotMatch(exported, /^OPENCLAW_(PROFILE|STATE_DIR|CONFIG_PATH)=/m);
     assert.match(exported, /DBUS_SESSION_BUS_ADDRESS=unix:path=/);
   }));
 

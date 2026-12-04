@@ -59,90 +59,63 @@ jobs:
           test "$(command -v openclaw-diagnostics)" = "$HELPER_PATH/openclaw-diagnostics"
           openclaw --version | grep --fixed-strings "$RESOLVED_VERSION"
 
-          profile="ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SELECTION"
-          workspace="$RUNNER_TEMP/setup-openclaw-$SELECTION-workspace"
-          state_dir="$RUNNER_TEMP/setup-openclaw-$SELECTION-state"
-          {
-            echo "OPENCLAW_TEST_PROFILE=$profile"
-            echo "OPENCLAW_TEST_WORKSPACE=$workspace"
-            echo "OPENCLAW_TEST_STATE_DIR=$state_dir"
-          } >> "$GITHUB_ENV"
-
-          openclaw-setup \
-            --profile "$profile" \
-            --workspace "$workspace" \
-            --state-dir "$state_dir"
-
-      - name: Start isolated gateway
-        if: matrix.selection == 'explicit'
-        shell: bash
-        run: |
-          set -euo pipefail
-          profile="$OPENCLAW_TEST_PROFILE"
-          workspace="$OPENCLAW_TEST_WORKSPACE"
-          state_dir="$OPENCLAW_TEST_STATE_DIR"
-          gateway_log_path="$(openclaw-gateway log-path \
-            --profile "$profile" \
-            --workspace "$workspace" \
-            --state-dir "$state_dir")"
-          test "$gateway_log_path" = "$state_dir/gateway/gateway.log"
-          openclaw-gateway start --debug \
-            --profile "$profile" \
-            --workspace "$workspace" \
-            --state-dir "$state_dir" \
-            --timeout 90
-          test -f "$gateway_log_path"
-          gateway_pid="$(sed -n '1p' "$state_dir/gateway/gateway.pid")"
-          echo "OPENCLAW_TEST_GATEWAY_PID=$gateway_pid" >> "$GITHUB_ENV"
+          if [[ "$SELECTION" == explicit ]]; then
+            openclaw-setup --profile "ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          else
+            test -z "${OPENCLAW_PROFILE+x}${OPENCLAW_STATE_DIR+x}${OPENCLAW_CONFIG_PATH+x}"
+            test ! -e "$HOME/.openclaw"
+            openclaw-setup
+          fi
 
       - name: Verify later-step context
-        shell: bash
+        env:
+          SELECTION: ${{ matrix.selection }}
         run: |
           set -euo pipefail
+          if [[ "$SELECTION" == explicit ]]; then
+            test "$OPENCLAW_PROFILE" = "ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            test "$OPENCLAW_CONFIG_PATH" = "$SETUP_OPENCLAW_STATE_DIR/openclaw/openclaw.json"
+            test "$OPENCLAW_STATE_DIR" = "$SETUP_OPENCLAW_STATE_DIR/openclaw"
+            test ! -e "$HOME/.openclaw"
+          else
+            test -z "${OPENCLAW_PROFILE+x}${OPENCLAW_STATE_DIR+x}${OPENCLAW_CONFIG_PATH+x}"
+            test -f "$HOME/.openclaw/openclaw.json"
+            test ! -e "$SETUP_OPENCLAW_STATE_DIR/openclaw"
+          fi
 
-          test "$OPENCLAW_PROFILE" = "$OPENCLAW_TEST_PROFILE"
-          test "$OPENCLAW_CONFIG_PATH" = "$OPENCLAW_TEST_STATE_DIR/openclaw/openclaw.json"
-          test "$OPENCLAW_STATE_DIR" = "$OPENCLAW_TEST_STATE_DIR/openclaw"
-
-      - name: Verify gateway readiness and diagnostic exit status
-        if: matrix.selection == 'explicit'
-        shell: bash
+      - name: Start gateway
         run: |
           set -euo pipefail
-          openclaw-gateway wait \
-            --profile "$OPENCLAW_TEST_PROFILE" \
-            --workspace "$OPENCLAW_TEST_WORKSPACE" \
-            --state-dir "$OPENCLAW_TEST_STATE_DIR" \
-            --timeout 30
+          gateway_log_path="$(openclaw-gateway log-path)"
+          test "$gateway_log_path" = "$SETUP_OPENCLAW_STATE_DIR/gateway/gateway.log"
+          openclaw-gateway start --debug --timeout 90
+          test -f "$gateway_log_path"
+          gateway_pid="$(sed -n '1p' "$SETUP_OPENCLAW_STATE_DIR/gateway/gateway.pid")"
+          echo "OPENCLAW_TEST_GATEWAY_PID=$gateway_pid" >> "$GITHUB_ENV"
 
-          set +e
-          openclaw-diagnostics \
-            --profile "$OPENCLAW_TEST_PROFILE" \
-            --workspace "$OPENCLAW_TEST_WORKSPACE" \
-            --state-dir "$OPENCLAW_TEST_STATE_DIR" \
-            --exit-code 23
-          diagnostic_status=$?
-          set -e
+      - name: Verify gateway readiness and diagnostics
+        run: |
+          set -euo pipefail
+          openclaw-gateway wait --timeout 30
+          openclaw gateway call agents.list --json --timeout 3000 >/dev/null
+
+          diagnostic_status=0
+          report="$(openclaw-diagnostics --exit-code 23 2>&1)" || diagnostic_status=$?
+          printf '%s\n' "$report"
           test "$diagnostic_status" = 23
+          grep -Fq 'configuration: valid' <<< "$report"
+          grep -Fq 'gateway process: running' <<< "$report"
 
-      - name: Stop isolated gateway
-        if: always() && matrix.selection == 'explicit'
-        shell: bash
+      - name: Stop gateway
+        if: always()
         run: |
           set -euo pipefail
-
-          if command -v openclaw-gateway >/dev/null 2>&1 && [[ -n "${OPENCLAW_TEST_STATE_DIR:-}" ]]; then
-            openclaw-gateway stop \
-              --profile "$OPENCLAW_TEST_PROFILE" \
-              --workspace "$OPENCLAW_TEST_WORKSPACE" \
-              --state-dir "$OPENCLAW_TEST_STATE_DIR" \
-              --timeout 30
-            test ! -f "$OPENCLAW_TEST_STATE_DIR/gateway/gateway.pid"
-            if [[ -n "${OPENCLAW_TEST_GATEWAY_PID:-}" ]]; then
-              if kill -0 "$OPENCLAW_TEST_GATEWAY_PID" 2>/dev/null; then
-                exit 1
-              fi
-            fi
+          if [[ -f "${SETUP_OPENCLAW_STATE_DIR:-}/gateway/gateway.pid" ]]; then
+            openclaw-gateway stop --timeout 30
+            test ! -f "$SETUP_OPENCLAW_STATE_DIR/gateway/gateway.pid"
+          fi
+          if [[ -n "${OPENCLAW_TEST_GATEWAY_PID:-}" ]]; then
+            if kill -0 "$OPENCLAW_TEST_GATEWAY_PID" 2>/dev/null; then exit 1; fi
           fi
 
   version-resolution:
@@ -232,7 +205,8 @@ jobs:
           test "$MODE" = run
           test -f "$RUNNER_TEMP/setup-openclaw-run-mode"
           test -f "$CONFIG"
-          test "$OPENCLAW_CONFIG_PATH" = "$CONFIG"
+          test "$CONFIG" = "$HOME/.openclaw/openclaw.json"
+          test -z "${OPENCLAW_PROFILE+x}${OPENCLAW_STATE_DIR+x}${OPENCLAW_CONFIG_PATH+x}"
           test "$WORKSPACE" = "$(cd "$RUNNER_TEMP/scenario-workspace" && pwd -P)"
           test "$OPENCLAW_WORKSPACE" = "$WORKSPACE"
 

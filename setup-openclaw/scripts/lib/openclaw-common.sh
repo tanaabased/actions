@@ -65,8 +65,7 @@ configure_context() {
   local requested_state_dir="$3"
   local create_paths="${4:-false}"
 
-  [[ -n "$requested_profile" ]] || error '--profile is required' 2
-  [[ "$requested_profile" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || error "profile contains unsupported characters: $requested_profile" 2
+  [[ -z "$requested_profile" || "$requested_profile" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || error "profile contains unsupported characters: $requested_profile" 2
   [[ "$requested_profile" != 'default' ]] || error 'profile must name an isolated non-default profile' 2
   [[ "$requested_workspace" == /* && "$requested_workspace" != '/' ]] || error "workspace must be an absolute non-root path: $requested_workspace" 2
   [[ "$requested_state_dir" == /* && "$requested_state_dir" != '/' ]] || error "state directory must be an absolute non-root path: $requested_state_dir" 2
@@ -89,12 +88,19 @@ configure_context() {
     state_dir="$(cd "$requested_state_dir" && pwd -P)"
   fi
   [[ "$workspace" != '/' && "$state_dir" != '/' ]] || error 'workspace and state directory must not resolve to root' 2
-  openclaw_state_dir="$state_dir/openclaw"
+  if [[ -n "$profile" ]]; then
+    openclaw_state_dir="$state_dir/openclaw"
+  else
+    openclaw_state_dir="${OPENCLAW_HOME:-$HOME}/.openclaw"
+  fi
   openclaw_config_path="$openclaw_state_dir/openclaw.json"
   gateway_state_dir="$state_dir/gateway"
   gateway_log_path="$gateway_state_dir/gateway.log"
   context_path="$state_dir/context"
-  if [[ "$create_paths" != inspect ]]; then mkdir -p "$openclaw_state_dir" "$gateway_state_dir"; fi
+  if [[ "$create_paths" != inspect ]]; then
+    mkdir -p "$gateway_state_dir"
+    if [[ -n "$profile" ]]; then mkdir -p "$openclaw_state_dir"; fi
+  fi
 }
 
 diagnostic_path() {
@@ -110,9 +116,11 @@ diagnostic_path() {
 write_context() {
   printf 'profile=%s\nworkspace=%s\n' "$profile" "$workspace" > "$context_path"
   {
-    printf 'OPENCLAW_PROFILE=%s\n' "$profile"
-    printf 'OPENCLAW_CONFIG_PATH=%s\n' "$openclaw_config_path"
-    printf 'OPENCLAW_STATE_DIR=%s\n' "$openclaw_state_dir"
+    if [[ -n "$profile" ]]; then
+      printf 'OPENCLAW_PROFILE=%s\n' "$profile"
+      printf 'OPENCLAW_CONFIG_PATH=%s\n' "$openclaw_config_path"
+      printf 'OPENCLAW_STATE_DIR=%s\n' "$openclaw_state_dir"
+    fi
     printf 'OPENCLAW_WORKSPACE=%s\n' "$workspace"
     printf 'SETUP_OPENCLAW_STATE_DIR=%s\n' "$state_dir"
   } >> "$GITHUB_ENV"
@@ -149,11 +157,11 @@ verify_context() {
   local saved_profile
   local saved_workspace
 
-  [[ -f "$context_path" ]] || error "isolated setup context is missing: $context_path"
+  [[ -f "$context_path" ]] || error "setup context is missing: $context_path"
   saved_profile="$(sed -n 's/^profile=//p' "$context_path")"
   saved_workspace="$(sed -n 's/^workspace=//p' "$context_path")"
-  [[ "$saved_profile" == "$profile" ]] || error "profile does not match isolated setup context: $profile"
-  [[ "$saved_workspace" == "$workspace" ]] || error "workspace does not match isolated setup context: $workspace"
+  [[ "$saved_profile" == "$profile" ]] || error "profile does not match setup context: $profile"
+  [[ "$saved_workspace" == "$workspace" ]] || error "workspace does not match setup context: $workspace"
 }
 
 resolve_saved_context() {
@@ -161,16 +169,29 @@ resolve_saved_context() {
   if [[ -f "$state_dir/context" ]]; then
     profile="${profile:-$(sed -n 's/^profile=//p' "$state_dir/context")}"
     workspace="${workspace:-$(sed -n 's/^workspace=//p' "$state_dir/context")}"
+  else
+    profile="${profile:-${OPENCLAW_PROFILE:-}}"
+    workspace="${workspace:-${OPENCLAW_WORKSPACE:-}}"
   fi
-  profile="${profile:-${OPENCLAW_PROFILE:-}}"
-  workspace="${workspace:-${OPENCLAW_WORKSPACE:-}}"
 }
 
-run_openclaw() {
-  OPENCLAW_CONFIG_PATH="$openclaw_config_path" \
-    OPENCLAW_STATE_DIR="$openclaw_state_dir" \
-    command openclaw --profile "$profile" "$@"
+configure_openclaw_environment() {
+  if [[ -n "$profile" ]]; then
+    export OPENCLAW_PROFILE="$profile" OPENCLAW_CONFIG_PATH="$openclaw_config_path" OPENCLAW_STATE_DIR="$openclaw_state_dir"
+  else
+    unset OPENCLAW_PROFILE OPENCLAW_CONFIG_PATH OPENCLAW_STATE_DIR
+  fi
 }
+
+exec_openclaw() {
+  configure_openclaw_environment
+  if [[ -n "$profile" ]]; then set -- --profile "$profile" "$@"; fi
+  exec openclaw "$@"
+}
+
+run_openclaw() (
+  exec_openclaw "$@"
+)
 
 redact_stream() {
   # Supplied by each executable entrypoint.

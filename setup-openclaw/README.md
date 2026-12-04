@@ -12,15 +12,15 @@
   <a href="https://github.com/tanaabased/actions/actions/workflows/pr-setup-openclaw.yml"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-setup-openclaw.yml?event=pull_request&amp;label=PR%20tests" alt="PR tests" /></a>
 </p>
 
-Installs OpenClaw with a compatible Node.js runtime and provides helpers for
-isolated OpenClaw and Agent System tests. Supports Linux (`ubuntu-24.04`) and
+Installs OpenClaw with compatible Node.js and provides helpers for OpenClaw
+and Agent System tests. Supports Linux (`ubuntu-24.04`) and
 macOS (`macos-26`).
 
 ## Usage
 
 ### Install mode
 
-Installs the CLI and adds the [CLI commands](#cli-commands) to `PATH`.
+Adds OpenClaw and its [CLI helpers](#cli-commands) to `PATH` without onboarding.
 Selected when no setup inputs or `run` commands are supplied.
 
 ```yaml
@@ -29,9 +29,8 @@ Selected when no setup inputs or `run` commands are supplied.
 
 ### Setup mode
 
-Installs the CLI and prepares an isolated test environment. Supplying any setup
-input (`profile` through `yolo` in [Inputs](#inputs)), even an explicit `false`,
-selects this mode.
+Installs and onboards OpenClaw. Supplying any setup input (`profile` through
+`yolo` in [Inputs](#inputs)), even `false`, selects this mode.
 
 ```yaml
 - uses: tanaabased/actions/setup-openclaw@v1
@@ -59,8 +58,11 @@ Version-selection inputs and `debug` work in all three modes.
       openclaw gateway call agents.list --json --timeout 3000
 ```
 
-Use an isolated GitHub Actions runner. The action needs no publication credentials
-or write permissions. Installation needs network access; source downloads need
+Use disposable GitHub Actions runners. Without `profile`, setup writes to
+normal OpenClaw paths (`~/.openclaw` on fresh runners). Set `profile` to select
+isolated state instead; in run mode, pass `--profile` to `openclaw-setup`.
+Helper logs and process records stay under `state-dir` in both cases.
+No publication credentials or write permissions are needed. Installation needs network access; source downloads need
 repository read access. Linux Secret Service setup uses `sudo apt-get`.
 Caller commands and source build scripts run with the job's permissions and credentials.
 
@@ -73,15 +75,15 @@ Caller commands and source build scripts run with the job's permissions and cred
 | `package-json`         | `package.json`                       | Workspace-relative or absolute manifest used by `version: auto`.                                                              |
 | `package-field`        | —                                    | Dot-delimited manifest field overriding automatic discovery.                                                                  |
 | `run`                  | —                                    | Bash commands to execute after installation; selects run mode.                                                                |
-| `profile`              | unique CI profile                    | Isolated profile name; cannot be `default`.                                                                                   |
-| `workspace`            | temporary context workspace          | Absolute, non-root agent workspace.                                                                                           |
+| `profile`              | —                                    | Optional non-default profile for isolation.                                                                                   |
+| `workspace`            | OpenClaw workspace                   | Absolute, non-root agent workspace. With explicit `profile`, defaults below `state-dir`.                                      |
 | `state-dir`            | unique directory below `RUNNER_TEMP` | Absolute, non-root helper state directory.                                                                                    |
 | `model`                | —                                    | `openai/model`; requires `OPENAI_API_KEY`.                                                                                    |
 | `agent-system`         | —                                    | Exact version, local tarball/source, or repository ref. See [Agent System](#agent-system).                                    |
 | `needs-secret-service` | — (disabled)                         | `true` or `false`; prepare Linux Secret Service. Skipped on macOS.                                                            |
 | `needs-ssh-key`        | — (disabled)                         | `true` or `false`; create the SSH fixture.                                                                                    |
 | `op-cache`             | process-lifetime, 128 entries        | Cache policy as a JSON object; requires `agent-system`.                                                                       |
-| `yolo`                 | — (disabled)                         | `true` or `false`; allow unattended execution in this isolated profile.                                                       |
+| `yolo`                 | — (disabled)                         | `true` or `false`; allow unattended execution for this setup.                                                                 |
 
 ### `version`
 
@@ -125,7 +127,7 @@ Agent System and fixture outputs are populated when their setup is requested.
 | `version`                    | Exact installed OpenClaw version.                                       |
 | `executable-path`            | Absolute OpenClaw executable path; its directory is added to `PATH`.    |
 | `helper-path`                | CLI command directory, added to `PATH`.                                 |
-| `profile`                    | Isolated OpenClaw profile name.                                         |
+| `profile`                    | Isolated profile name; empty when using normal paths.                   |
 | `workspace`                  | Absolute agent workspace.                                               |
 | `state-dir`                  | Absolute helper state directory.                                        |
 | `config-path`                | Absolute OpenClaw configuration path; the file is created during setup. |
@@ -143,21 +145,21 @@ Agent System and fixture outputs are populated when their setup is requested.
 The action establishes context and fixture addresses before caller commands run.
 Successful helpers export their results through `GITHUB_ENV` for later steps.
 
-| Variable                     | Value                                              |
-| ---------------------------- | -------------------------------------------------- |
-| `OPENCLAW_PROFILE`           | Selected profile.                                  |
-| `OPENCLAW_WORKSPACE`         | Agent workspace.                                   |
-| `SETUP_OPENCLAW_STATE_DIR`   | Helper state directory.                            |
-| `OPENCLAW_STATE_DIR`         | OpenClaw state beneath the helper state directory. |
-| `OPENCLAW_CONFIG_PATH`       | OpenClaw configuration path.                       |
-| `AGENT_SYSTEM_VERSION`       | Installed Agent System version.                    |
-| `AGENT_SYSTEM_SOURCE`        | Resolved Agent System provenance.                  |
-| `AGENT_SYSTEM_ARTIFACT_PATH` | Agent System npm tarball.                          |
-| `AGENT_SYSTEM_PLUGIN_PATH`   | Loaded plugin directory.                           |
-| `SSH_PRIVATE_KEY_PATH`       | SSH private-key path.                              |
-| `SSH_PUBLIC_KEY_PATH`        | SSH public-key path.                               |
-| `DBUS_SESSION_BUS_ADDRESS`   | Selected Linux D-Bus address.                      |
-| `SECRET_SERVICE_HOME`        | Isolated Linux Secret Service home.                |
+| Variable                     | Value                                                      |
+| ---------------------------- | ---------------------------------------------------------- |
+| `OPENCLAW_PROFILE`           | Explicit profile only.                                     |
+| `OPENCLAW_WORKSPACE`         | Agent workspace.                                           |
+| `SETUP_OPENCLAW_STATE_DIR`   | Helper state directory.                                    |
+| `OPENCLAW_STATE_DIR`         | OpenClaw state beneath `state-dir`; explicit profile only. |
+| `OPENCLAW_CONFIG_PATH`       | OpenClaw configuration override; explicit profile only.    |
+| `AGENT_SYSTEM_VERSION`       | Installed Agent System version.                            |
+| `AGENT_SYSTEM_SOURCE`        | Resolved Agent System provenance.                          |
+| `AGENT_SYSTEM_ARTIFACT_PATH` | Agent System npm tarball.                                  |
+| `AGENT_SYSTEM_PLUGIN_PATH`   | Loaded plugin directory.                                   |
+| `SSH_PRIVATE_KEY_PATH`       | SSH private-key path.                                      |
+| `SSH_PUBLIC_KEY_PATH`        | SSH public-key path.                                       |
+| `DBUS_SESSION_BUS_ADDRESS`   | Selected Linux D-Bus address.                              |
+| `SECRET_SERVICE_HOME`        | Isolated Linux Secret Service home.                        |
 
 A helper cannot update its parent shell's environment. After overriding a profile
 or state directory, pass that context to subsequent commands in the same shell.
@@ -173,8 +175,8 @@ GitHub Actions and share the action's context.
 
 ### `openclaw-setup`
 
-Onboard the isolated profile and prepare optional Agent System, model, and fixtures.
-It does not start the gateway.
+Onboard OpenClaw and prepare optional Agent System, model, and fixtures.
+Gateway startup is separate.
 
 ```sh
 openclaw-setup [options]
@@ -195,7 +197,7 @@ openclaw-setup [options]
 | `-h`, `--help`              | —                                | Display command help.                                         |
 
 Setup booleans are bare switches. Unknown or repeated options fail. Without action
-context, supply `--profile`, `--workspace`, and `--state-dir`.
+context, supply `--workspace` and `--state-dir`; `--profile` remains optional.
 
 Setup skips channels, daemon installation, hooks, and skills. Provider authentication
 runs only when a model is requested; Agent System adds its own hooks. GPT-5.4
@@ -203,7 +205,7 @@ models use direct Codex tool loading.
 
 ### `openclaw-gateway`
 
-Manage the gateway belonging to the saved profile and workspace.
+Manage Gateway startup and shutdown for saved setup context.
 
 ```sh
 openclaw-gateway <command> [options]
@@ -218,16 +220,16 @@ openclaw-gateway <command> [options]
 | `diagnostics` | Print bounded, redacted gateway evidence.                              |
 | `log-path`    | Print only the absolute raw gateway log path.                          |
 
-| Option                | Default                                    | Description                                                                          |
-| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `--profile <name>`    | Saved profile, then `OPENCLAW_PROFILE`     | Select and verify the isolated profile.                                              |
-| `--workspace <path>`  | Saved workspace, then `OPENCLAW_WORKSPACE` | Select and verify the absolute agent workspace.                                      |
-| `--state-dir <path>`  | `SETUP_OPENCLAW_STATE_DIR`                 | Absolute directory containing helper state and saved context.                        |
-| `--timeout <seconds>` | `90`; `30` for `stop`                      | Positive integer bounding readiness or shutdown; `restart` applies it to each phase. |
-| `--debug`             | `SETUP_OPENCLAW_DEBUG` or `auto`           | Enable verbose helper and OpenClaw logging.                                          |
-| `-h`, `--help`        | —                                          | Display command help.                                                                |
+| Option                | Default                                     | Description                                                                          |
+| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `--profile <name>`    | Saved profile, otherwise `OPENCLAW_PROFILE` | Select and verify the isolated profile.                                              |
+| `--workspace <path>`  | Saved workspace, then `OPENCLAW_WORKSPACE`  | Select and verify the absolute agent workspace.                                      |
+| `--state-dir <path>`  | `SETUP_OPENCLAW_STATE_DIR`                  | Absolute directory containing helper state and saved context.                        |
+| `--timeout <seconds>` | `90`; `30` for `stop`                       | Positive integer bounding readiness or shutdown; `restart` applies it to each phase. |
+| `--debug`             | `SETUP_OPENCLAW_DEBUG` or `auto`            | Enable verbose helper and OpenClaw logging.                                          |
+| `-h`, `--help`        | —                                           | Display command help.                                                                |
 
-The gateway listens on loopback with the profile’s authentication. Use
+Gateway listens on loopback with its configured authentication. Use
 `openclaw-gateway diagnostics` for redacted output or `openclaw-gateway log-path`
 when you need the raw log file.
 
@@ -241,14 +243,14 @@ setup. Use `--exit-code` to retain the failure that prompted diagnostics.
 openclaw-diagnostics [options]
 ```
 
-| Option               | Default                                    | Description                                                    |
-| -------------------- | ------------------------------------------ | -------------------------------------------------------------- |
-| `--profile <name>`   | Saved profile, then `OPENCLAW_PROFILE`     | Select and verify the isolated profile.                        |
-| `--workspace <path>` | Saved workspace, then `OPENCLAW_WORKSPACE` | Select and verify the absolute agent workspace.                |
-| `--state-dir <path>` | `SETUP_OPENCLAW_STATE_DIR`                 | Absolute directory containing helper state and saved context.  |
-| `--exit-code <code>` | `0`                                        | Exit with this integer from `0` through `255` after reporting. |
-| `--debug`            | `SETUP_OPENCLAW_DEBUG` or `auto`           | Enable verbose diagnostic detail.                              |
-| `-h`, `--help`       | —                                          | Display command help.                                          |
+| Option               | Default                                     | Description                                                    |
+| -------------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| `--profile <name>`   | Saved profile, otherwise `OPENCLAW_PROFILE` | Select and verify the isolated profile.                        |
+| `--workspace <path>` | Saved workspace, then `OPENCLAW_WORKSPACE`  | Select and verify the absolute agent workspace.                |
+| `--state-dir <path>` | `SETUP_OPENCLAW_STATE_DIR`                  | Absolute directory containing helper state and saved context.  |
+| `--exit-code <code>` | `0`                                         | Exit with this integer from `0` through `255` after reporting. |
+| `--debug`            | `SETUP_OPENCLAW_DEBUG` or `auto`            | Enable verbose diagnostic detail.                              |
+| `-h`, `--help`       | —                                           | Display command help.                                          |
 
 ## Notes
 

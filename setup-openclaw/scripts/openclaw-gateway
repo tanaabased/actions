@@ -15,20 +15,20 @@ debug_setting="${SETUP_OPENCLAW_DEBUG:-auto}"
 
 usage() {
   cat <<'EOF'
-Usage: openclaw-gateway <start|wait|restart|stop|diagnostics|log-path> --profile <name> --workspace <path> --state-dir <path> [options]
+Usage: openclaw-gateway <start|wait|restart|stop|diagnostics|log-path> [options]
 
 Commands:
-  start                             starts the isolated gateway and waits for readiness
+  start                             starts the configured gateway and waits for readiness
   wait                              waits for an already-started gateway
-  restart                           stops and starts the isolated gateway
-  stop                              stops the isolated gateway
+  restart                           stops and starts the configured gateway
+  stop                              stops the configured gateway
   diagnostics                       prints bounded, redacted gateway diagnostics
   log-path                          prints the absolute raw gateway log path
 
 Options:
-  --profile <name>                  selects the isolated OpenClaw profile
-  --workspace <path>                verifies the isolated agent workspace
-  --state-dir <path>                locates isolated OpenClaw and process state
+  --profile <name>                  selects an explicit OpenClaw profile
+  --workspace <path>                verifies the configured agent workspace
+  --state-dir <path>                locates saved context and process state
   --timeout <seconds>               bounds readiness or shutdown [default: 90; stop: 30]
   --debug                           enables verbose helper and OpenClaw logging
   -h, --help                        displays this help message
@@ -189,15 +189,7 @@ start_gateway() {
   fi
   : > "$log_path"
   debug "starting gateway log=$log_path"
-  (
-    exec env \
-      OPENCLAW_CONFIG_PATH="$openclaw_config_path" \
-      OPENCLAW_LOG_LEVEL="$OPENCLAW_LOG_LEVEL" \
-      OPENCLAW_STATE_DIR="$openclaw_state_dir" \
-      openclaw --profile "$profile" gateway run \
-        --bind loopback \
-        --port "$gateway_port" >> "$log_path" 2>&1 < /dev/null
-  ) &
+  (exec_openclaw gateway run --bind loopback --port "$gateway_port") >> "$log_path" 2>&1 < /dev/null &
   launched_pid="$!"
   gateway_pid="$launched_pid"
   if ! gateway_started="$(gateway_process_start "$gateway_pid")" || [[ -z "$gateway_started" ]]; then
