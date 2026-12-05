@@ -14,12 +14,12 @@ debug_setting="${SETUP_OPENCLAW_DEBUG:-auto}"
 
 usage() {
   cat <<'EOF'
-Usage: openclaw-diagnostics --profile <name> --workspace <path> --state-dir <path> [options]
+Usage: openclaw-diagnostics [options]
 
 Options:
-  --profile <name>                  selects the isolated OpenClaw profile
-  --workspace <path>                verifies the isolated agent workspace
-  --state-dir <path>                locates isolated OpenClaw and process state
+  --profile <name>                  selects an explicit OpenClaw profile
+  --workspace <path>                verifies the configured agent workspace
+  --state-dir <path>                locates saved context and process state
   --exit-code <code>                exits with an original failure code after reporting [default: 0]
   --debug                           enables verbose diagnostic detail
   -h, --help                        displays this help message

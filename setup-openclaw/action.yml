@@ -1,5 +1,5 @@
 name: Set up OpenClaw
-description: Install OpenClaw and prepare an isolated test harness through shared helpers.
+description: Install OpenClaw and prepare its test harness through shared helpers.
 
 inputs:
   debug:
@@ -23,10 +23,10 @@ inputs:
     description: Caller-owned multiline Bash commands; mutually exclusive with setup inputs.
     default: ''
   profile:
-    description: Isolated non-default profile; defaults to a unique runner-temporary context.
+    description: Optional named profile for isolation; omit to use normal OpenClaw paths.
     default: ''
   workspace:
-    description: Absolute isolated agent workspace; defaults below the action context.
+    description: Absolute agent workspace; defaults to the workspace for the selected profile.
     default: ''
   state-dir:
     description: Absolute helper state directory; defaults below RUNNER_TEMP.
@@ -65,10 +65,10 @@ outputs:
     description: Inferred install, setup, or run mode.
     value: ${{ steps.inputs.outputs.mode }}
   profile:
-    description: Isolated OpenClaw profile.
+    description: Isolated OpenClaw profile, or empty when using normal paths.
     value: ${{ steps.orchestrate.outputs.profile || steps.context.outputs.profile }}
   workspace:
-    description: Absolute isolated agent workspace.
+    description: Absolute agent workspace.
     value: ${{ steps.orchestrate.outputs.workspace || steps.context.outputs.workspace }}
   state-dir:
     description: Absolute helper state directory.
@@ -224,7 +224,7 @@ runs:
         echo "Installed OpenClaw $OPENCLAW_VERSION"
 
     - id: context
-      name: Establish isolated helper context
+      name: Establish helper context
       shell: bash
       env:
         PROFILE_INPUT: ${{ inputs.profile }}
@@ -233,16 +233,28 @@ runs:
       run: |
         set -euo pipefail
         context_root="$(mktemp -d "$RUNNER_TEMP/openclaw-context.XXXXXX")"
-        context_id="$(basename "$context_root" | tr . -)"
-        profile="${PROFILE_INPUT:-ci-$context_id}"
+        profile="$PROFILE_INPUT"
         state_dir="${STATE_INPUT:-$context_root}"
-        workspace="${WORKSPACE_INPUT:-$state_dir/workspace}"
+        if [[ -n "$profile" ]]; then
+          openclaw_state="$state_dir/openclaw"
+          workspace="${WORKSPACE_INPUT:-$state_dir/workspace}"
+        else
+          openclaw_state="${OPENCLAW_HOME:-$HOME}/.openclaw"
+          workspace="${WORKSPACE_INPUT:-$openclaw_state/workspace}"
+        fi
+        config_path="$openclaw_state/openclaw.json"
         {
-          echo "OPENCLAW_PROFILE=$profile"
+          if [[ -n "$profile" ]]; then
+            echo "OPENCLAW_PROFILE=$profile"
+            echo "OPENCLAW_STATE_DIR=$openclaw_state"
+            echo "OPENCLAW_CONFIG_PATH=$config_path"
+          else
+            for selector in OPENCLAW_PROFILE OPENCLAW_STATE_DIR OPENCLAW_CONFIG_PATH; do
+              if [[ -n "${!selector:-}" ]]; then echo "$selector="; fi
+            done
+          fi
           echo "OPENCLAW_WORKSPACE=$workspace"
           echo "SETUP_OPENCLAW_STATE_DIR=$state_dir"
-          echo "OPENCLAW_STATE_DIR=$state_dir/openclaw"
-          echo "OPENCLAW_CONFIG_PATH=$state_dir/openclaw/openclaw.json"
           echo "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$state_dir/secret-service-bus}"
           echo "SSH_PRIVATE_KEY_PATH=$HOME/.ssh/big-test-bucket-ssh"
           echo "SSH_PUBLIC_KEY_PATH=$HOME/.ssh/big-test-bucket-ssh.pub"
@@ -251,7 +263,7 @@ runs:
           echo "profile=$profile"
           echo "workspace=$workspace"
           echo "state-dir=$state_dir"
-          echo "config-path=$state_dir/openclaw/openclaw.json"
+          echo "config-path=$config_path"
         } >> "$GITHUB_OUTPUT"
 
     - id: agent-system

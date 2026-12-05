@@ -23,7 +23,7 @@ usage() {
 Usage: openclaw-setup [options]
 
 Options:
-  --profile <name>                 isolated non-default profile; defaults to action context
+  --profile <name>                 optional isolated profile; defaults to action context
   --workspace <path>               absolute agent workspace; defaults to action context
   --state-dir <path>               absolute helper state; defaults to action context
   --agent-system <selector>        exact version, local .tgz/directory, or github:owner/repo#ref
@@ -31,7 +31,7 @@ Options:
   --needs-secret-service           prepare the Linux Secret Service fixture [default: false]
   --needs-ssh-key                  create ~/.ssh/big-test-bucket-ssh [default: false]
   --op-cache <json>                Agent System cache policy [default: process-lifetime, 128 entries]
-  --yolo                           allow unattended execution in this profile [default: false]
+  --yolo                           allow unattended execution for this setup [default: false]
   --debug                          enable verbose helper and OpenClaw logging
   -h, --help                       display help
 
@@ -81,6 +81,11 @@ while (($# > 0)); do
   esac
 done
 
+if [[ -n "$profile" && -z "${OPENCLAW_PROFILE:-}" && "$seen_options" != *" --workspace "* &&
+  "$workspace" == "${OPENCLAW_HOME:-$HOME}/.openclaw/workspace" && -n "$state_dir" ]]; then
+  workspace="$state_dir/workspace"
+fi
+
 require_github_actions
 configure_debug "$debug_setting"
 # Validate every selector and flag before creating fixtures or onboarding.
@@ -89,10 +94,10 @@ SETUP_PROFILE="$profile" SETUP_WORKSPACE="$workspace" SETUP_STATE_DIR="$state_di
   SETUP_NEEDS_SECRET_SERVICE="$needs_secret_service" SETUP_NEEDS_SSH_KEY="$needs_ssh_key" \
   SETUP_YOLO="$yolo" SETUP_RUN='' GITHUB_OUTPUT=/dev/null \
   node "$command_dir/lib/action-inputs.mjs"
-[[ -n "$profile" && -n "$workspace" && -n "$state_dir" ]] || error 'run setup-openclaw first or supply profile, workspace, and state-dir together' 2
+[[ -n "$workspace" && -n "$state_dir" ]] || error 'run setup-openclaw first or supply workspace and state-dir together' 2
 umask 077
 configure_context "$profile" "$workspace" "$state_dir" true
-export OPENCLAW_PROFILE="$profile" OPENCLAW_CONFIG_PATH="$openclaw_config_path" OPENCLAW_STATE_DIR="$openclaw_state_dir"
+configure_openclaw_environment
 export SETUP_OPENCLAW_DEBUG="$debug_enabled" SETUP_OP_CACHE="$op_cache"
 export SETUP_OPENCLAW_STATE_DIR="$state_dir"
 if [[ -z "$selection_file" ]]; then node "$command_dir/lib/setup-progress.mjs" reset context; fi
@@ -198,4 +203,4 @@ if [[ -n "${secret_home:-}" ]]; then
   printf 'DBUS_SESSION_BUS_ADDRESS=%s\nSECRET_SERVICE_HOME=%s\n' "$DBUS_SESSION_BUS_ADDRESS" "$secret_home" >> "$GITHUB_ENV"
   printf 'dbus-address=%s\nsecret-service-home=%s\n' "$DBUS_SESSION_BUS_ADDRESS" "$secret_home" >> "$GITHUB_OUTPUT"
 fi
-printf 'OpenClaw profile %s is ready in %s\n' "$profile" "$workspace"
+printf 'OpenClaw profile %s is ready in %s\n' "${profile:-default}" "$workspace"
