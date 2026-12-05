@@ -1,0 +1,60 @@
+name: Test discovery
+description: Discover test files and select groups from pull request labels.
+inputs:
+  patterns:
+    description: Newline-delimited repository-relative file globs. Prefix exclusions with !.
+    required: true
+  prefix:
+    description: Prefix for group labels.
+    default: 'ci:'
+  color:
+    description: Optional six-digit hexadecimal label color for the inventory.
+  debug:
+    description: Action diagnostics; auto follows RUNNER_DEBUG=1.
+    default: auto
+outputs:
+  inventory:
+    description: All discovered groups as a JSON array.
+    value: ${{ steps.discover.outputs.inventory }}
+  groups:
+    description: Selected groups as a JSON array.
+    value: ${{ steps.discover.outputs.groups }}
+  files:
+    description: Selected repository-relative paths as a JSON array.
+    value: ${{ steps.discover.outputs.files }}
+  matrix:
+    description: JSON matrix with one include entry per selected group.
+    value: ${{ steps.discover.outputs.matrix }}
+  file-count:
+    description: Number of selected files.
+    value: ${{ steps.discover.outputs.file-count }}
+  group-count:
+    description: Number of selected groups.
+    value: ${{ steps.discover.outputs.group-count }}
+runs:
+  using: composite
+  steps:
+    - id: debug
+      name: Resolve debug mode
+      shell: bash
+      env:
+        DEBUG_INPUT: ${{ inputs.debug }}
+      run: |
+        effective_debug="$(bash "$GITHUB_ACTION_PATH/../.lib/resolve-debug.sh" "$DEBUG_INPUT")"
+        echo "enabled=$effective_debug" >> "$GITHUB_OUTPUT"
+        [[ "$effective_debug" != 'true' ]] || echo 'Diagnostics enabled for test discovery.'
+    - name: Set up discovery runtime
+      uses: $/setup-node
+      with:
+        node-version: '24'
+        debug: ${{ inputs.debug }}
+    - id: discover
+      name: Discover tests
+      shell: bash
+      env:
+        PATTERNS: ${{ inputs.patterns }}
+        PREFIX: ${{ inputs.prefix }}
+        COLOR: ${{ inputs.color }}
+        ACTION_DEBUG: ${{ steps.debug.outputs.enabled }}
+      run: |
+        node "$GITHUB_ACTION_PATH/scripts/action.mjs"

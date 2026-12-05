@@ -78,6 +78,19 @@ try {
     expected.sort(),
     'Packed catalog has missing or unexpected files',
   );
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import assert from 'node:assert/strict';
+       import { discoverTests } from '@tanaab/actions/test-discovery';
+       const file = 'node_modules/@tanaab/actions/test-discovery/action.yml';
+       const result = await discoverTests({ root: '.', patterns: file, labels: ['ci:test-discovery'] });
+       assert.deepEqual(result.files, [file]);`,
+    ],
+    { cwd: consumer },
+  );
   const packedManifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'));
   assert.equal(packedManifest.name, '@tanaab/actions');
   assert.equal(packedManifest.version, manifest.version);

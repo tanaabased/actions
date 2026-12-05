@@ -45,6 +45,10 @@
     "prettier": "^3.10.1",
     "eslint-config-prettier": "^10.1.8"
   },
+  "exports": {
+    "./test-discovery": "./test-discovery/scripts/discover.mjs",
+    "./*": "./*"
+  },
   "files": [
     "README.md",
     "CHANGELOG.md",
