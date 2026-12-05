@@ -30,7 +30,7 @@ Add these steps to a pull request job. The action reads labels from the event an
       !test/fixtures/**
 ```
 
-A later step can read `steps.tests.outputs.files` directly. To use the files in a second job, publish the step output under the first job’s `outputs` and add `needs: discover` to the second job.
+A later step in the same job can read `steps.tests.outputs.files` directly. To run those files in another job, expose them as a job output and use `needs`. See [run the selected tests](#run-the-selected-tests) or [choose labels from JavaScript](#choose-labels-from-javascript).
 
 ## Inputs
 
@@ -54,11 +54,67 @@ A later step can read `steps.tests.outputs.files` directly. To use the files in 
 
 ## Examples
 
-- [Run selected Mocha specs in one job](examples/mocha.yml). Read the step output directly and run the selected specs together.
-- [Run selected Leia scenarios in separate jobs](examples/leia.yml). Pass the file list to a matrix so each scenario gets its own runner.
-- [Discover available labels or resolve a selection in JavaScript](API.md). Use `discoverTests()` on a local checkout with Node.js 24.8 or later.
+### Trigger a run when the selection is ready
 
-Both workflows wait for `ci:discovery-done` before running the selected tests. Apply the group labels first, then the final label. A new commit reruns the selection while the final label is present. To revise the selection, remove the final label, change the group labels, and reapply it.
+Apply group labels such as `ci:api`, then add `ci:discovery-done`. Listen for both events so a repair push reruns the selection:
+
+```yaml
+on:
+  pull_request:
+    types: [labeled, synchronize]
+```
+
+The [complete labeled workflow](examples/leia.yml) includes the job’s `if` condition. It starts discovery when the final label is added or a new commit arrives while that label is present. Remove the final label before revising the selection.
+
+### Run the selected tests
+
+In the [Mocha workflow](examples/mocha.yml), a later step reads the JSON file list and passes those paths to Mocha. In the [Leia workflow](examples/leia.yml), the discovery job exposes that list as `files`. The downstream job runs one scenario per runner:
+
+```yaml
+needs: discover
+if: needs.discover.outputs.files != '[]'
+strategy:
+  matrix:
+    scenario: ${{ fromJSON(needs.discover.outputs.files) }}
+```
+
+After checkout and dependency installation, each runner passes its scenario to Leia:
+
+```yaml
+- uses: tanaabased/actions/run-leia@v1
+  with:
+    scenarios: ${{ matrix.scenario }}
+    shell: bash
+```
+
+### Choose labels from JavaScript
+
+Use Node.js 24.8 or later with `@tanaab/actions` installed. From the PR checkout, list the labels a reviewer can choose across workflows:
+
+```js
+import { buildTestCatalog } from '@tanaab/actions/test-discovery';
+
+const catalog = await buildTestCatalog({ event: 'pull_request' });
+console.log(catalog.labels); // e.g. ['ci:api', 'ci:ui']
+```
+
+The [reviewer example](examples/review-labels.mjs) also accepts relevant test paths. Copy it to `examples/` in your checkout and run `node examples/review-labels.mjs test/api/login.spec.js` to print the labels covering that file. It reports inputs that need runtime context. Applying a label selects the whole group in every matching workflow.
+
+### Preview the files for chosen labels
+
+When you already know a suite’s globs, pass them and the reviewer’s labels to the same function the action uses:
+
+```js
+import { discoverTests } from '@tanaab/actions/test-discovery';
+
+const { files } = await discoverTests({
+  root: process.cwd(),
+  patterns: 'test/**/*.spec.js',
+  labels: ['ci:api'],
+});
+```
+
+Copy the [Mocha selection example](examples/select-specs.mjs) alongside the reviewer example and run `node examples/select-specs.mjs ci:api` to print the selected paths. For workflow settings alone, use `listTestWorkflows()`. See the [JavaScript API reference](API.md) for all three exports.
 
 ## Notes
 

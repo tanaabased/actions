@@ -2,6 +2,64 @@
 
 Use `@tanaab/actions/test-discovery` with Node.js 24.8 or later. For the workflow action, see the [usage example](README.md#usage).
 
+## `listTestWorkflows(options)`
+
+Read discovery settings without scanning for tests. With no arguments, search
+the current checkout's `.github/workflows` directory. Recognizes direct calls
+to `tanaabased/actions/test-discovery@ref` and the local `./test-discovery` step.
+Event filtering matches declared trigger names. Branch filters, job conditions,
+matrix expansion and indirect calls through reusable workflows are outside this lookup.
+
+### Find workflows that declare discovery on pushes
+
+```js
+import { listTestWorkflows } from '@tanaab/actions/test-discovery';
+
+const workflows = await listTestWorkflows({ event: 'push' });
+```
+
+### Options
+
+| Param           | Type                | Description                                                                                                                                    |
+| --------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| [options]       | <code>object</code> |                                                                                                                                                |
+| [options.path]  | <code>string</code> | One workflow file or a directory of workflow YAML files. Relative paths start at the checkout root. An absolute path selects its own checkout. |
+| [options.root]  | <code>string</code> | Explicit checkout root, including a directory without Git metadata.                                                                            |
+| [options.event] | <code>string</code> | Declared event name, such as `pull_request`, `push`, or `workflow_dispatch`.                                                                   |
+
+**Returns**: <code>Promise.&lt;Array.&lt;DiscoveryWorkflow&gt;&gt;</code> - Matching workflows in path order, with discovery steps in declaration order.
+
+## `buildTestCatalog(options)`
+
+Collect the candidate tests and labels across matching workflows at the local
+checkout revision. Each step retains its own inventory so callers can trace a
+label to every workflow it affects. An empty inventory means zero matching
+files. An unresolved step keeps its original expressions for the caller.
+
+### Find the label choices for a pull request
+
+```js
+import { buildTestCatalog } from '@tanaab/actions/test-discovery';
+
+const { workflows, files, complete } = await buildTestCatalog({ event: 'pull_request' });
+for (const { workflow, steps } of workflows) {
+  for (const { inventory, unresolved } of steps) {
+    console.log(workflow, inventory, unresolved);
+  }
+}
+```
+
+### Options
+
+| Param           | Type                | Description                                                                     |
+| --------------- | ------------------- | ------------------------------------------------------------------------------- |
+| [options]       | <code>object</code> |                                                                                 |
+| [options.path]  | <code>string</code> | One workflow file or directory. Defaults to the checkout's `.github/workflows`. |
+| [options.root]  | <code>string</code> | Checkout root. Auto-detected from an absolute path or the current directory.    |
+| [options.event] | <code>string</code> | Limit results to workflows declaring this event.                                |
+
+**Returns**: [<code>Promise.&lt;WorkflowTestReport&gt;</code>](#WorkflowTestReport) - Candidate files, workflow inventories and completeness.
+
 ## `discoverTests(options)`
 
 Discover test groups in a local checkout. Omit labels to list the available groups.
@@ -46,9 +104,51 @@ const { files } = await discoverTests({
 | [options.prefix] | <code>string</code>               | <code>&quot;ci:&quot;</code> | Prefix for group labels.                                         |
 | [options.color]  | <code>string</code>               |                              | Six hexadecimal digits without a leading `#`.                    |
 
-## Return value
+**Returns**: [<code>Promise.&lt;DiscoveryResult&gt;</code>](#DiscoveryResult) - Inventory and selection from the same checkout.
 
-Await the call to get a [DiscoveryResult](#discoveryresult). File paths are relative to the checkout.
+## Result types
+
+<a name="WorkflowDiscoveryStep"></a>
+
+### WorkflowDiscoveryStep
+
+**Properties**
+
+| Name        | Type                                                                              | Description                                                                                              |
+| ----------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| job         | <code>string</code>                                                               | Workflow job ID.                                                                                         |
+| index       | <code>number</code>                                                               | Zero-based position in the job's steps.                                                                  |
+| [id]        | <code>string</code>                                                               | Caller-assigned step ID.                                                                                 |
+| patterns    | <code>string</code>                                                               | Configured test globs or an Actions expression.                                                          |
+| prefix      | <code>string</code>                                                               | Effective label prefix or an Actions expression.                                                         |
+| [color]     | <code>string</code>                                                               | Configured label color or an Actions expression.                                                         |
+| unresolved  | <code>Array.&lt;string&gt;</code>                                                 | Input names that require runtime context.                                                                |
+| [inventory] | [<code>Array.&lt;DiscoveryGroup&gt;</code>](#DiscoveryGroup) \| <code>null</code> | Added by `buildTestCatalog()`. Null when a dynamic pattern or prefix prevents assigning files to labels. |
+
+<a name="DiscoveryWorkflow"></a>
+
+### DiscoveryWorkflow
+
+**Properties**
+
+| Name     | Type                                                                       | Description                                 |
+| -------- | -------------------------------------------------------------------------- | ------------------------------------------- |
+| workflow | <code>string</code>                                                        | Checkout-relative workflow path.            |
+| events   | <code>Array.&lt;string&gt;</code>                                          | Declared event names.                       |
+| steps    | [<code>Array.&lt;WorkflowDiscoveryStep&gt;</code>](#WorkflowDiscoveryStep) | Direct invocations of the discovery action. |
+
+<a name="WorkflowTestReport"></a>
+
+### WorkflowTestReport
+
+**Properties**
+
+| Name      | Type                                                               | Description                                                                                              |
+| --------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| workflows | [<code>Array.&lt;DiscoveryWorkflow&gt;</code>](#DiscoveryWorkflow) | Matching workflows and their per-step label inventories. A dynamic color is omitted from group metadata. |
+| files     | <code>Array.&lt;string&gt;</code>                                  | Sorted unique paths matched by all literal patterns, including steps with a dynamic prefix.              |
+| labels    | <code>Array.&lt;string&gt;</code>                                  | Distinct known label names across workflows, matched case-insensitively.                                 |
+| complete  | <code>boolean</code>                                               | True when all discovery inputs could be read literally.                                                  |
 
 <a name="DiscoveryGroup"></a>
 

@@ -25,7 +25,8 @@ function parsePatterns(patterns) {
 }
 
 // Walk real directories only. Literal directory prefixes avoid scanning unrelated projects.
-async function findFiles(root, include, exclude) {
+export async function findFiles(root, patterns) {
+  const { include, exclude } = parsePatterns(patterns);
   const files = [];
   const prefixes = include.map((pattern) => {
     const parts = pattern.split('/').slice(0, -1);
@@ -114,14 +115,13 @@ async function findFiles(root, include, exclude) {
  * // with one API spec, files is ['test/api/login.spec.js']
  */
 export async function discoverTests({ root, patterns, labels = [], prefix = 'ci:', color }) {
-  const { include, exclude } = parsePatterns(patterns);
   if (!prefix.trim() || /[\r\n]/u.test(prefix))
     throw new Error('prefix must be a nonempty single-line string');
   if (color && !/^[a-f\d]{6}$/iu.test(color))
     throw new Error('color must be six hexadecimal digits');
   const selectedLabels = new Set(labels.map((label) => label.toLowerCase()));
   const byLabel = new Map();
-  for (const file of await findFiles(root, include, exclude)) {
+  for (const file of await findFiles(root, patterns)) {
     const directory = posix.dirname(file);
     const id = directory === '.' ? 'root' : posix.basename(directory);
     const label = prefix + id;

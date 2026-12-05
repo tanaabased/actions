@@ -38,7 +38,7 @@
     "format:write": "bun run --bun prettier . --write --ignore-unknown",
     "lint": "bun run lint:eslint && bun run format:check",
     "test:unit": "node --test .lib/test/*.spec.mjs",
-    "test:component": "node --test .lib/test/*.component.mjs"
+    "test:component": "node --test .lib/test/*.component.mjs test-discovery/test/*.component.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -49,7 +49,7 @@
     "prettier": "^3.10.1"
   },
   "exports": {
-    "./test-discovery": "./test-discovery/scripts/discover.mjs",
+    "./test-discovery": "./test-discovery/scripts/index.mjs",
     "./*": "./*"
   },
   "files": [
@@ -75,5 +75,8 @@
     "access": "public",
     "registry": "https://registry.npmjs.org"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
 }

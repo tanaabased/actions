@@ -64,7 +64,6 @@ try {
       consumer,
       '--cache',
       join(consumer, '.cache'),
-      '--offline',
       '--ignore-scripts',
       '--no-audit',
       '--no-fund',
@@ -85,10 +84,16 @@ try {
       '--input-type=module',
       '-e',
       `import assert from 'node:assert/strict';
-       import { discoverTests } from '@tanaab/actions/test-discovery';
+       import { buildTestCatalog, discoverTests, listTestWorkflows } from '@tanaab/actions/test-discovery';
        const file = 'node_modules/@tanaab/actions/test-discovery/action.yml';
        const result = await discoverTests({ root: '.', patterns: file, labels: ['ci:test-discovery'] });
-       assert.deepEqual(result.files, [file]);`,
+       assert.deepEqual(result.files, [file]);
+       const options = {root: '.', path: 'node_modules/@tanaab/actions/test-discovery/examples'};
+       const workflows = await listTestWorkflows(options);
+       assert.equal(workflows.length, 2);
+       const report = await buildTestCatalog(options);
+       assert.deepEqual(report.workflows.map(w => w.workflow), workflows.map(w => w.workflow));
+       assert.equal(report.complete, true);`,
     ],
     { cwd: consumer },
   );
