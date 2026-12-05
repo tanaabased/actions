@@ -5,12 +5,11 @@ import { format, resolveConfig } from 'prettier';
 const output = 'test-discovery/API.md';
 const reference = await jsdoc2md.render({
   source: await readFile('test-discovery/scripts/discover.mjs', 'utf8'),
-  template: '{{#*inline "scope"}}{{/inline}}{{>main}}',
-  'global-index-format': 'none',
+  template: await readFile('.github/scripts/discovery-api-docs.hbs', 'utf8'),
   'example-lang': 'js',
   'no-cache': true,
 });
-const markdown = await format('# Test discovery API\n\n' + reference, {
+const markdown = await format(reference, {
   ...(await resolveConfig(output)),
   filepath: output,
 });

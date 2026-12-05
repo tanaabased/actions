@@ -1,15 +1,41 @@
 # Test discovery API
 
-<a name="discoverTests"></a>
+Use `@tanaab/actions/test-discovery` with Node.js 24.8 or later. For the workflow action, see the [usage example](README.md#usage).
 
-## discoverTests(options) ⇒ [<code>Promise.&lt;DiscoveryResult&gt;</code>](#DiscoveryResult)
+## `discoverTests(options)`
 
 Discover test groups in a local checkout. Omit labels to list the available groups.
 Supply a label snapshot to select files. No GitHub credentials are required.
 Directories with matching files must have distinct group labels, including when
 compared case-insensitively. The label `ci:discovery-done` is reserved.
 
-**Returns**: [<code>Promise.&lt;DiscoveryResult&gt;</code>](#DiscoveryResult) - Inventory and selection from the same checkout.
+### List the labels a reviewer can choose
+
+```js
+import { discoverTests } from '@tanaab/actions/test-discovery';
+
+const { inventory } = await discoverTests({
+  root: process.cwd(),
+  patterns: 'test/{api,ui}/*.spec.js',
+});
+const labels = inventory.map((group) => group.label);
+// with specs in test/api and test/ui, labels is ['ci:api', 'ci:ui']
+```
+
+### Get the files selected for a pull request
+
+```js
+import { discoverTests } from '@tanaab/actions/test-discovery';
+
+const { files } = await discoverTests({
+  root: process.cwd(),
+  patterns: 'test/{api,ui}/*.spec.js',
+  labels: ['ci:api'],
+});
+// with one API spec, files is ['test/api/login.spec.js']
+```
+
+### Options
 
 | Param            | Type                              | Default                      | Description                                                      |
 | ---------------- | --------------------------------- | ---------------------------- | ---------------------------------------------------------------- |
@@ -20,21 +46,13 @@ compared case-insensitively. The label `ci:discovery-done` is reserved.
 | [options.prefix] | <code>string</code>               | <code>&quot;ci:&quot;</code> | Prefix for group labels.                                         |
 | [options.color]  | <code>string</code>               |                              | Six hexadecimal digits without a leading `#`.                    |
 
-**Example**
+## Return value
 
-```js
-import { discoverTests } from '@tanaab/actions/test-discovery';
-
-const { inventory, files } = await discoverTests({
-  root: process.cwd(),
-  patterns: 'test/{api,ui}/*.spec.js',
-  labels: ['ci:api'],
-});
-```
+Await the call to get a [DiscoveryResult](#discoveryresult). File paths are relative to the checkout.
 
 <a name="DiscoveryGroup"></a>
 
-## DiscoveryGroup : <code>object</code>
+### DiscoveryGroup
 
 **Properties**
 
@@ -48,7 +66,7 @@ const { inventory, files } = await discoverTests({
 
 <a name="DiscoveryResult"></a>
 
-## DiscoveryResult : <code>object</code>
+### DiscoveryResult
 
 **Properties**
 

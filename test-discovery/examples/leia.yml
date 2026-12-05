@@ -1,0 +1,40 @@
+name: Selected Leia scenarios
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'ci:discovery-done') ||
+      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'ci:discovery-done'))
+    runs-on: ubuntu-24.04
+    outputs:
+      files: ${{ steps.tests.outputs.files }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: tests
+        uses: tanaabased/actions/test-discovery@v1
+        with:
+          patterns: examples/**/*.md
+
+  leia:
+    needs: discover
+    if: needs.discover.outputs.files != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        scenario: ${{ fromJSON(needs.discover.outputs.files) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: tanaabased/actions/setup-bun@v1
+      # assumes the project includes @lando/leia and a bun lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: tanaabased/actions/run-leia@v1
+        with:
+          scenarios: ${{ matrix.scenario }}
+          shell: bash

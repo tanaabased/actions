@@ -9,15 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tanaabased/actions/actions/workflows/pr-publish-repo.yml"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-publish-repo.yml?event=pull_request&amp;label=PR%20tests" alt="PR tests" /></a>
+  <a href="https://github.com/tanaabased/actions/releases/latest"><img src="https://img.shields.io/github/v/release/tanaabased/actions?label=STABLE&amp;color=blue" alt="Latest stable catalog release" /></a>
+  <a href="https://github.com/tanaabased/actions/actions/workflows/pr-publish-repo.yml?query=event%3Apull_request"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-publish-repo.yml?event=pull_request&amp;label=TESTS" alt="publish-repo pull request test status" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/tanaabased/actions/blob/main/.github/workflows/pr-publish-repo.yml"><img src="https://img.shields.io/badge/OS-Ubuntu%2024.04-6f42c1" alt="Ubuntu 24.04 runner" /></a>
 </p>
 
 Prepares release files, creates a verified commit on the target branch, and
 forces the exact release tag plus any requested moving tags to that commit. It
 is the Git publication peer of package and archive publishers; it does not
 create a GitHub Release.
-
-Supported runner: Linux (`ubuntu-24.04`).
 
 ## Usage
 

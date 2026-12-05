@@ -93,14 +93,25 @@ async function findFiles(root, include, exclude) {
  * @param {string} [options.prefix=ci:] Prefix for group labels.
  * @param {string} [options.color] Six hexadecimal digits without a leading `#`.
  * @returns {Promise<DiscoveryResult>} Inventory and selection from the same checkout.
- * @example
+ * @example <caption>List the labels a reviewer can choose</caption>
  * import { discoverTests } from '@tanaab/actions/test-discovery';
  *
- * const { inventory, files } = await discoverTests({
+ * const { inventory } = await discoverTests({
+ *   root: process.cwd(),
+ *   patterns: 'test/{api,ui}/*.spec.js',
+ * });
+ * const labels = inventory.map(group => group.label);
+ * // with specs in test/api and test/ui, labels is ['ci:api', 'ci:ui']
+ *
+ * @example <caption>Get the files selected for a pull request</caption>
+ * import { discoverTests } from '@tanaab/actions/test-discovery';
+ *
+ * const { files } = await discoverTests({
  *   root: process.cwd(),
  *   patterns: 'test/{api,ui}/*.spec.js',
  *   labels: ['ci:api'],
  * });
+ * // with one API spec, files is ['test/api/login.spec.js']
  */
 export async function discoverTests({ root, patterns, labels = [], prefix = 'ci:', color }) {
   const { include, exclude } = parsePatterns(patterns);

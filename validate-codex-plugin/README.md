@@ -9,15 +9,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tanaabased/actions/actions/workflows/pr-validate-codex-plugin.yml"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-validate-codex-plugin.yml?event=pull_request&amp;label=PR%20tests" alt="PR tests" /></a>
+  <a href="https://github.com/tanaabased/actions/releases/latest"><img src="https://img.shields.io/github/v/release/tanaabased/actions?label=STABLE&amp;color=blue" alt="Latest stable catalog release" /></a>
+  <a href="https://github.com/tanaabased/actions/actions/workflows/pr-validate-codex-plugin.yml?query=event%3Apull_request"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-validate-codex-plugin.yml?event=pull_request&amp;label=TESTS" alt="validate-codex-plugin pull request test status" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/tanaabased/actions/blob/main/.github/workflows/pr-validate-codex-plugin.yml"><img src="https://img.shields.io/badge/OS-Ubuntu%2024.04-6f42c1" alt="Ubuntu 24.04 runner" /></a>
+  <a href="https://github.com/tanaabased/actions/blob/main/.github/workflows/pr-validate-codex-plugin.yml"><img src="https://img.shields.io/badge/OS-macOS%2026-6f42c1" alt="macOS 26 runner" /></a>
 </p>
 
 Check manifest requirements for local installation without installing or running
 plugins. This action checks selected manifest JSON, portable schema and names,
 and explicit compatibility names and versions. Unfamiliar fields and omitted
 listing metadata are not errors. Keep repository policy checks separate.
-
-Supported runners: Linux (`ubuntu-24.04`) and macOS (`macos-26`).
 
 ## Usage
 

@@ -40,8 +40,9 @@
 - Keep each action self-contained: store its README artwork as
   `<name>/icon.svg` and link it from that action's README.
 - Use a consistent README header: action name, centered artwork, concise
-  centered purpose, and one live PR-test badge linked to that action's PR
-  workflow. Keep explanatory usage and contract details in their existing
+  centered purpose, then two centered badge rows. Pair the blue catalog
+  STABLE badge with one live action-test badge linked to its PR runs. Show the
+  operating systems and versions covered by that workflow as purple OS badges. Keep explanatory usage and contract details in their existing
   sections. Do not add category text inside artwork when the README already
   communicates the action's purpose.
 - Group artwork by action role: setup/runtime installation is **Setup**;
