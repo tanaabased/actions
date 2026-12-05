@@ -60,6 +60,7 @@ case "$action_name" in
   setup-openclaw) failure_step='id: resolve'; failure_message='OpenClaw version resolution failed' ;;
   ssh-test-key) failure_step='id: generate'; failure_message='SSH test-key destination already exists' ;;
   vitepress-build-check) failure_step='name: Validate inputs'; failure_message='build-command must not be empty' ;;
+  test-discovery) failure_step='id: discover'; failure_message='patterns must contain an include glob' ;;
   run-leia) failure_step='id: run-bash'; failure_message='retry must be a non-negative integer' ;;
   *) echo "missing failure case for $action_name" >&2; exit 1 ;;
 esac
@@ -86,6 +87,11 @@ export COMMENT=fixture DESTINATION="$test_root/existing-key" BUILD_COMMAND=''
 export RUNTIME="${action_name#setup-}" RUNTIME_VERSION='' PROJECT_DIRECTORY="$test_root"
 export RETRY=invalid STDIN=false SCENARIOS=fixture CLEANUP_HEADER=''
 export OWNER=fixture SOURCE_COMMIT=fixture SOURCE_REPO=fixture/fixture TAGS=edge WAIT_TIMEOUT=1
+
+if [[ "$action_name" == test-discovery ]]; then
+  export PATTERNS='' GITHUB_EVENT_PATH="$test_root/event.json"
+  echo '{}' > "$GITHUB_EVENT_PATH"
+fi
 
 baseline_status=''
 for setting in auto true false; do
