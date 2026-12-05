@@ -16,23 +16,34 @@ async function temporary(t) {
   return dir;
 }
 
-test('the event snapshot selects exact files and matrix groups, including an empty selection', async (t) => {
+test('only a finalized PR selection emits files and a matrix', async (t) => {
   const temp = await temporary(t);
-  for (const selected of [true, false]) {
-    const labels = ['ci:discovery-done', 'unrelated'];
-    if (selected) labels.push('CI:API');
+  const done = 'ci:discovery-done';
+  const cases = [
+    // activity, added label, current PR labels, expected group IDs, optional prefix
+    ['labeled', 'ci:api', ['ci:api'], []],
+    ['labeled', done, [done, 'CI:API'], ['api']],
+    ['labeled', 'ci:ui', [done, 'ci:api', 'ci:ui'], []],
+    ['labeled', 'docs', [done, 'ci:api', 'docs'], []],
+    ['synchronize', null, [done, 'ci:api', 'ci:ui'], ['api', 'ui']],
+    ['synchronize', null, ['ci:api'], []],
+    ['labeled', done, [done], []],
+    ['labeled', done, [done, 'qa:api'], [], 'qa:'],
+    ['labeled', 'QA:DISCOVERY-DONE', ['QA:DISCOVERY-DONE', 'qa:api'], ['api'], 'qa:'],
+  ];
+  for (const [action, added, labels, ids, prefix = 'ci:'] of cases) {
     const event = join(temp, 'event.json');
-    const output = join(temp, String(selected));
-    await writeFile(
-      event,
-      JSON.stringify({ pull_request: { labels: labels.map((name) => ({ name })) } }),
-    );
+    const output = join(temp, 'outputs');
+    await writeFile(output, '');
+    const payload = { action, pull_request: { labels: labels.map((name) => ({ name })) } };
+    if (added) payload.label = { name: added };
+    await writeFile(event, JSON.stringify(payload));
     const run = spawnSync(process.execPath, [adapter], {
       encoding: 'utf8',
       env: {
         ...process.env,
         PATTERNS: patterns,
-        PREFIX: 'ci:',
+        PREFIX: prefix,
         COLOR: 'eeecfa',
         GITHUB_WORKSPACE: fixture,
         GITHUB_EVENT_PATH: event,
@@ -51,27 +62,32 @@ test('the event snapshot selects exact files and matrix groups, including an emp
     );
     const api = {
       id: 'api',
-      label: 'ci:api',
+      label: prefix + 'api',
       directory: 'api',
       color: 'eeecfa',
       files: ['api/first.txt', 'api/second.md'],
     };
     const ui = {
       id: 'ui',
-      label: 'ci:ui',
+      label: prefix + 'ui',
       directory: 'ui',
       color: 'eeecfa',
       files: ['ui/screen.txt'],
     };
-    const groups = selected ? [api] : [];
-    assert.deepEqual(outputs, {
-      inventory: [api, ui],
-      groups,
-      files: selected ? api.files : [],
-      matrix: { include: groups },
-      'file-count': selected ? 2 : 0,
-      'group-count': groups.length,
-    });
+    const groups = [api, ui].filter((group) => ids.includes(group.id));
+    const files = groups.flatMap((group) => group.files);
+    assert.deepEqual(
+      outputs,
+      {
+        inventory: [api, ui],
+        groups,
+        files,
+        matrix: { include: groups },
+        'file-count': files.length,
+        'group-count': groups.length,
+      },
+      JSON.stringify(payload),
+    );
   }
 });
 
@@ -97,5 +113,8 @@ test('ambiguous and reserved group labels fail discovery even before selection',
     await writeFile(join(root, dir, 'suite.txt'), '');
   }
   await assert.rejects(discoverTests({ root, patterns: '*/*/*.txt' }), /ambiguous group label/i);
-  await assert.rejects(discoverTests({ root, patterns: 'discovery-done/*' }), /reserved/);
+  await assert.rejects(
+    discoverTests({ root, patterns: 'discovery-done/*', prefix: 'qa:' }),
+    /reserved qa:discovery-done/,
+  );
 });

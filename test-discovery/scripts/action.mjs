@@ -1,5 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises';
-import { discoverTests } from './discover.mjs';
+import { discoverTests, doneGroupId } from './discover.mjs';
 
 try {
   const {
@@ -7,17 +7,22 @@ try {
     GITHUB_OUTPUT: output,
     GITHUB_EVENT_PATH: eventPath,
     PATTERNS: patterns,
-    PREFIX: prefix,
+    PREFIX: prefix = 'ci:',
     COLOR: color,
   } = process.env;
   const event = JSON.parse(await readFile(eventPath, 'utf8'));
-  const labels = (event.pull_request?.labels ?? []).map(({ name }) => name);
+  const labels = (event.pull_request?.labels ?? []).map(({ name }) => name.toLowerCase());
+  const doneLabel = prefix.toLowerCase() + doneGroupId;
+  const ready =
+    labels.includes(doneLabel) &&
+    (event.action === 'synchronize' ||
+      (event.action === 'labeled' && event.label?.name?.toLowerCase() === doneLabel));
   const { inventory, groups, files, matrix, fileCount, groupCount } = await discoverTests({
     root,
     patterns,
     prefix,
     color,
-    labels,
+    labels: ready ? labels : [],
   });
   const outputs = {
     inventory,

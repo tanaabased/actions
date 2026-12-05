@@ -27,6 +27,7 @@ jobs:
         env:
           INVENTORY: ${{ steps.discovery.outputs.inventory }}
           FILES: ${{ steps.discovery.outputs.files }}
+          ACTIVITY: ${{ github.event.action }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           node --input-type=module <<'JS'
@@ -36,10 +37,11 @@ jobs:
           const ui = [root + 'ui/screen.txt'];
           const labels = JSON.parse(process.env.LABELS).map(label => label.toLowerCase());
           assert.deepEqual(JSON.parse(process.env.INVENTORY).map(group => group.files), [api, ui]);
-          assert.deepEqual(JSON.parse(process.env.FILES), [
+          const ready = process.env.ACTIVITY === 'synchronize' && labels.includes('ci:discovery-done');
+          assert.deepEqual(JSON.parse(process.env.FILES), ready ? [
             ...(labels.includes('ci:api') ? api : []),
             ...(labels.includes('ci:ui') ? ui : []),
-          ]);
+          ] : []);
           JS
       - name: Test fixed label snapshots and public import
         run: node --test test-discovery/test/discovery.test.mjs

@@ -1,11 +1,11 @@
 name: Test discovery
-description: Discover test files and select groups from pull request labels.
+description: List test groups and return selected files when the discovery-done label finalizes a PR selection.
 inputs:
   patterns:
     description: Newline-delimited repository-relative file globs. Prefix exclusions with !.
     required: true
   prefix:
-    description: Prefix for group labels.
+    description: Prefix for group labels and the discovery-done label.
     default: 'ci:'
   color:
     description: Optional six-digit hexadecimal label color for the inventory.

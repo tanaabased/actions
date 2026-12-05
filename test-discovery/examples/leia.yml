@@ -9,9 +9,6 @@ permissions:
 
 jobs:
   discover:
-    if: >-
-      (github.event.action == 'labeled' && github.event.label.name == 'ci:discovery-done') ||
-      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'ci:discovery-done'))
     runs-on: ubuntu-24.04
     outputs:
       files: ${{ steps.tests.outputs.files }}

@@ -1,6 +1,6 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
-- Added `test-discovery` to select test files by pull request label, and inspect candidate tests and labels across workflows through `@tanaab/actions/test-discovery`.
+- Added `test-discovery` to return selected files when `ci:discovery-done` is added or a commit is pushed while it remains on the PR. Inspect candidate tests and labels across workflows through `@tanaab/actions/test-discovery`.
 
 ## v1.1.0 - [November 20, 2026](https://github.com/tanaabased/actions/releases/tag/v1.1.0)
 

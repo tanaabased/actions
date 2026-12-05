@@ -65,7 +65,8 @@ for (const { workflow, steps } of workflows) {
 Discover test groups in a local checkout. Omit labels to list the available groups.
 Supply a label snapshot to select files. No GitHub credentials are required.
 Directories with matching files must have distinct group labels, including when
-compared case-insensitively. The label `ci:discovery-done` is reserved.
+compared case-insensitively. The group ID `discovery-done` is reserved for every prefix.
+Direct API calls resolve the supplied labels immediately, including before a reviewer finalizes a PR selection.
 
 ### List the labels a reviewer can choose
 

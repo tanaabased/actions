@@ -1,6 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
+export const doneGroupId = 'discovery-done';
+
 function parsePatterns(patterns) {
   const include = [];
   const exclude = [];
@@ -85,7 +87,8 @@ export async function findFiles(root, patterns) {
  * Discover test groups in a local checkout. Omit labels to list the available groups.
  * Supply a label snapshot to select files. No GitHub credentials are required.
  * Directories with matching files must have distinct group labels, including when
- * compared case-insensitively. The label `ci:discovery-done` is reserved.
+ * compared case-insensitively. The group ID `discovery-done` is reserved for every prefix.
+ * Direct API calls resolve the supplied labels immediately, including before a reviewer finalizes a PR selection.
  *
  * @param {object} options
  * @param {string} options.root Checkout directory to scan.
@@ -126,8 +129,8 @@ export async function discoverTests({ root, patterns, labels = [], prefix = 'ci:
     const id = directory === '.' ? 'root' : posix.basename(directory);
     const label = prefix + id;
     const key = label.toLowerCase();
-    if (key === 'ci:discovery-done')
-      throw new Error('a discovered group uses the reserved ci:discovery-done label');
+    if (id.toLowerCase() === doneGroupId)
+      throw new Error(`a discovered group uses the reserved ${label} label`);
     const group = byLabel.get(key);
     if (group && group.directory !== directory) {
       throw new Error(

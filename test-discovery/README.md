@@ -18,7 +18,17 @@
 
 ## Usage
 
-Add these steps to a pull request job. The action reads labels from the event and groups matching files by their immediate parent directory. For example, `ci:api` selects `test/api/login.spec.js`.
+**Apply the group labels first, then add `ci:discovery-done` in a separate operation.** Until the selection is ready, the action returns an empty `files` list and an empty test matrix. The full `inventory` is always available.
+
+Listen for label additions and new commits in your pull request workflow:
+
+```yaml
+on:
+  pull_request:
+    types: [labeled, synchronize]
+```
+
+Add these steps to the discovery job. Files use their immediate parent directory as the group name, so `ci:api` selects `test/api/login.spec.js`.
 
 ```yaml
 - uses: actions/checkout@v7
@@ -37,7 +47,7 @@ A later step in the same job can read `steps.tests.outputs.files` directly. To r
 | Input      | Required | Default | Description                                                                                            |
 | ---------- | -------- | ------- | ------------------------------------------------------------------------------------------------------ |
 | `patterns` | Yes      | —       | One repository-relative glob per line. Prefix an exclusion with `!`; exclusions apply to all includes. |
-| `prefix`   | No       | `ci:`   | Prefix for group labels. The workflow controls its final trigger label.                                |
+| `prefix`   | No       | `ci:`   | Prefix for group labels and the final label. For example, `qa:` uses `qa:discovery-done`.              |
 | `color`    | No       | —       | Optional six-digit hexadecimal color (without `#`) included in group metadata.                         |
 | `debug`    | No       | `auto`  | `true`, `false`, or `auto` to follow `RUNNER_DEBUG=1`.                                                 |
 
@@ -56,15 +66,9 @@ A later step in the same job can read `steps.tests.outputs.files` directly. To r
 
 ### Trigger a run when the selection is ready
 
-Apply group labels such as `ci:api`, then add `ci:discovery-done`. Listen for both events so a repair push reruns the selection:
+In the [Leia workflow](examples/leia.yml), adding `ci:api` prepares a selection. Adding `ci:discovery-done` returns the selected files. A push reruns the selection using the current labels while the done label remains on the PR.
 
-```yaml
-on:
-  pull_request:
-    types: [labeled, synchronize]
-```
-
-The [complete labeled workflow](examples/leia.yml) includes the job’s `if` condition. It starts discovery when the final label is added or a new commit arrives while that label is present. Remove the final label before revising the selection.
+Adding another group or unrelated label produces no selected files on that event. To run a revised selection immediately, remove the done label, edit the groups, then reapply it.
 
 ### Run the selected tests
 
@@ -120,6 +124,6 @@ Copy the [Mocha selection example](examples/select-specs.mjs) alongside the revi
 
 - To try discovery before its first catalog release, replace `@v1` on the discovery step with the commit SHA you’re testing.
 - Labels match case-insensitively. With no matching labels, the inventory is still available and both selection counts are zero.
-- Give matching directories distinct basenames. Root-level files use `root`. The label `ci:discovery-done` is reserved.
+- Give matching directories distinct basenames. Root-level files use `root`. The group name `discovery-done` is reserved.
 - Use forward slashes in patterns. Discovery skips symbolic links and Git metadata.
 - The action uses Bash on both supported runners.
