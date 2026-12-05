@@ -3,7 +3,7 @@
 import { buildTestCatalog } from '@tanaab/actions/test-discovery';
 
 const paths = new Set(process.argv.slice(2));
-const catalog = await buildTestCatalog({ event: 'pull_request' });
+const catalog = await buildTestCatalog();
 const matches = new Set();
 
 for (const { workflow, steps } of catalog.workflows) {

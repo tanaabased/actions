@@ -31,8 +31,10 @@ const workflows = await listTestWorkflows({ event: 'push' });
 
 ## `buildTestCatalog(options)`
 
-Collect the candidate tests and labels across matching workflows at the local
-checkout revision. Each step retains its own inventory so callers can trace a
+Collect candidate tests and labels at the local checkout revision from workflows
+that explicitly subscribe to `pull_request.labeled` and directly use test-discovery.
+Branch and path filters and job conditions are not evaluated.
+Each step retains its own inventory so callers can trace a
 label to every workflow it affects. An empty inventory means zero matching
 files. An unresolved step keeps its original expressions for the caller.
 
@@ -41,7 +43,7 @@ files. An unresolved step keeps its original expressions for the caller.
 ```js
 import { buildTestCatalog } from '@tanaab/actions/test-discovery';
 
-const { workflows, files, complete } = await buildTestCatalog({ event: 'pull_request' });
+const { workflows, files, complete } = await buildTestCatalog();
 for (const { workflow, steps } of workflows) {
   for (const { inventory, unresolved } of steps) {
     console.log(workflow, inventory, unresolved);
@@ -51,12 +53,11 @@ for (const { workflow, steps } of workflows) {
 
 ### Options
 
-| Param           | Type                | Description                                                                     |
-| --------------- | ------------------- | ------------------------------------------------------------------------------- |
-| [options]       | <code>object</code> |                                                                                 |
-| [options.path]  | <code>string</code> | One workflow file or directory. Defaults to the checkout's `.github/workflows`. |
-| [options.root]  | <code>string</code> | Checkout root. Auto-detected from an absolute path or the current directory.    |
-| [options.event] | <code>string</code> | Limit results to workflows declaring this event.                                |
+| Param          | Type                | Description                                                                     |
+| -------------- | ------------------- | ------------------------------------------------------------------------------- |
+| [options]      | <code>object</code> |                                                                                 |
+| [options.path] | <code>string</code> | One workflow file or directory. Defaults to the checkout's `.github/workflows`. |
+| [options.root] | <code>string</code> | Checkout root. Auto-detected from an absolute path or the current directory.    |
 
 **Returns**: [<code>Promise.&lt;WorkflowTestReport&gt;</code>](#WorkflowTestReport) - Candidate files, workflow inventories and completeness.
 
@@ -132,11 +133,12 @@ const { files } = await discoverTests({
 
 **Properties**
 
-| Name     | Type                                                                       | Description                                 |
-| -------- | -------------------------------------------------------------------------- | ------------------------------------------- |
-| workflow | <code>string</code>                                                        | Checkout-relative workflow path.            |
-| events   | <code>Array.&lt;string&gt;</code>                                          | Declared event names.                       |
-| steps    | [<code>Array.&lt;WorkflowDiscoveryStep&gt;</code>](#WorkflowDiscoveryStep) | Direct invocations of the discovery action. |
+| Name           | Type                                                                       | Description                                                                                             |
+| -------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| workflow       | <code>string</code>                                                        | Checkout-relative workflow path.                                                                        |
+| events         | <code>Array.&lt;string&gt;</code>                                          | Declared event names.                                                                                   |
+| [rerunsOnPush] | <code>boolean</code>                                                       | Included by `buildTestCatalog()`. True when the workflow also subscribes to `pull_request.synchronize`. |
+| steps          | [<code>Array.&lt;WorkflowDiscoveryStep&gt;</code>](#WorkflowDiscoveryStep) | Direct invocations of the discovery action.                                                             |
 
 <a name="WorkflowTestReport"></a>
 

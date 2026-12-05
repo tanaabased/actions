@@ -32,8 +32,12 @@ test('a reviewer sees the groups and files from both documented PR workflows', a
     await writeFile(join(root, dir, file), '');
   }
   await writeFile(join(directory, 'other.yaml'), 'on: pull_request\njobs: {}\n');
-  const report = await buildTestCatalog({ path: directory, event: 'pull_request' });
+  const report = await buildTestCatalog({ path: directory });
   assert.deepEqual(report.files, ['examples/api/setup.md', 'test/api/login.spec.js']);
+  assert.deepEqual(
+    report.workflows.map((w) => w.rerunsOnPush),
+    [true, true],
+  );
   assert.deepEqual(report.labels, ['ci:api']);
   assert.equal(report.complete, true);
   assert.deepEqual(
@@ -70,13 +74,53 @@ test('a reviewer sees the groups and files from both documented PR workflows', a
   assert.deepEqual(JSON.parse(selected), ['test/api/login.spec.js']);
 });
 
+test('only explicitly label-triggered PR workflows contribute to the catalog', async (t) => {
+  const root = await checkout(t);
+  const directory = join(root, '.github/workflows');
+  for (const [name, trigger] of Object.entries({
+    default: 'pull_request',
+    push: '[push, workflow_dispatch]',
+    repair: '{pull_request: {types: [synchronize]}}',
+    issue: '{issues: {types: [labeled]}}',
+    target: '{pull_request_target: {types: [labeled]}}',
+  })) {
+    await writeFile(
+      join(directory, name + '.yml'),
+      `on: ${trigger}
+jobs:
+  tests:
+    steps:
+      - uses: ./test-discovery
+        with:
+          patterns: tests/api/*
+`,
+    );
+  }
+  await mkdir(join(root, 'tests/api'), { recursive: true });
+  await writeFile(join(root, 'tests/api/login.js'), '');
+  assert.deepEqual(await buildTestCatalog({ root }), {
+    workflows: [],
+    files: [],
+    labels: [],
+    complete: true,
+  });
+  const listed = await listTestWorkflows({ root, event: 'pull_request' });
+  assert.deepEqual(
+    listed.map((w) => w.workflow),
+    ['.github/workflows/default.yml', '.github/workflows/repair.yml'],
+  );
+});
+
 test('keeps runtime expressions visible beside known labels and literal files', async (t) => {
   const root = await checkout(t);
   const path = join(root, '.github/workflows/dynamic.yaml');
   await writeFile(join(root, 'api.txt'), '');
   await writeFile(
     path,
-    `on: [push, workflow_dispatch]
+    `on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
 jobs:
   tests:
     steps:
@@ -99,12 +143,13 @@ jobs:
 `,
   );
   const {
-    workflows: [{ steps, events }],
+    workflows: [{ steps, events, rerunsOnPush }],
     files,
     labels,
     complete,
-  } = await buildTestCatalog({ path, event: 'workflow_dispatch' });
-  assert.deepEqual(events, ['push', 'workflow_dispatch']);
+  } = await buildTestCatalog({ path });
+  assert.deepEqual(events, ['pull_request', 'workflow_dispatch']);
+  assert.equal(rerunsOnPush, false);
   assert.deepEqual(
     steps.map((s) => s.unresolved),
     [['patterns'], ['prefix'], [], ['color']],

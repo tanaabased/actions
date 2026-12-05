@@ -35,7 +35,7 @@ async function workflowPaths({ root, path }) {
   };
 }
 
-async function readWorkflow(root, path, event) {
+async function readWorkflow(root, path, { event, labeledPR }) {
   // the filesystem discovery API and the composite action do not need a YAML parser
   const { parse } = await import('yaml');
   const workflow = relative(root, path).split(sep).join('/');
@@ -45,6 +45,8 @@ async function readWorkflow(root, path, event) {
     const on = data?.on;
     const events = typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on ?? {});
     if (event && !events.includes(event)) return;
+    const types = [on?.pull_request?.types].flat();
+    if (labeledPR && !types.includes('labeled')) return;
     const steps = [];
     for (const [job, definition] of Object.entries(data?.jobs ?? {})) {
       for (const [index, step] of (definition?.steps ?? []).entries()) {
@@ -59,17 +61,24 @@ async function readWorkflow(root, path, event) {
         steps.push({ job, index, ...(step.id ? { id: step.id } : {}), ...inputs, unresolved });
       }
     }
-    if (steps.length) return { workflow, events, steps };
+    if (steps.length) {
+      return {
+        workflow,
+        events,
+        steps,
+        ...(labeledPR && { rerunsOnPush: types.includes('synchronize') }),
+      };
+    }
   } catch (error) {
     throw new Error(`${workflow}: ${error.message}`, { cause: error });
   }
 }
 
-async function scan(options) {
+async function scan(options, filter) {
   const { root, paths } = await workflowPaths(options);
   const workflows = [];
   for (const path of paths) {
-    const workflow = await readWorkflow(root, path, options.event);
+    const workflow = await readWorkflow(root, path, filter);
     if (workflow) workflows.push(workflow);
   }
   return { root, workflows };
@@ -91,6 +100,7 @@ async function scan(options) {
  * @typedef {object} DiscoveryWorkflow
  * @property {string} workflow Checkout-relative workflow path.
  * @property {string[]} events Declared event names.
+ * @property {boolean} [rerunsOnPush] Included by `buildTestCatalog()`. True when the workflow also subscribes to `pull_request.synchronize`.
  * @property {WorkflowDiscoveryStep[]} steps Direct invocations of the discovery action.
  */
 
@@ -112,7 +122,7 @@ async function scan(options) {
  * const workflows = await listTestWorkflows({ event: 'push' });
  */
 export async function listTestWorkflows(options = {}) {
-  return (await scan(options)).workflows;
+  return (await scan(options, { event: options.event })).workflows;
 }
 
 /**
@@ -124,20 +134,21 @@ export async function listTestWorkflows(options = {}) {
  */
 
 /**
- * Collect the candidate tests and labels across matching workflows at the local
- * checkout revision. Each step retains its own inventory so callers can trace a
+ * Collect candidate tests and labels at the local checkout revision from workflows
+ * that explicitly subscribe to `pull_request.labeled` and directly use test-discovery.
+ * Branch and path filters and job conditions are not evaluated.
+ * Each step retains its own inventory so callers can trace a
  * label to every workflow it affects. An empty inventory means zero matching
  * files. An unresolved step keeps its original expressions for the caller.
  *
  * @param {object} [options]
  * @param {string} [options.path] One workflow file or directory. Defaults to the checkout's `.github/workflows`.
  * @param {string} [options.root] Checkout root. Auto-detected from an absolute path or the current directory.
- * @param {string} [options.event] Limit results to workflows declaring this event.
  * @returns {Promise<WorkflowTestReport>} Candidate files, workflow inventories and completeness.
  * @example <caption>Find the label choices for a pull request</caption>
  * import { buildTestCatalog } from '@tanaab/actions/test-discovery';
  *
- * const { workflows, files, complete } = await buildTestCatalog({ event: 'pull_request' });
+ * const { workflows, files, complete } = await buildTestCatalog();
  * for (const { workflow, steps } of workflows) {
  *   for (const { inventory, unresolved } of steps) {
  *     console.log(workflow, inventory, unresolved);
@@ -145,7 +156,7 @@ export async function listTestWorkflows(options = {}) {
  * }
  */
 export async function buildTestCatalog(options = {}) {
-  const { root, workflows } = await scan(options);
+  const { root, workflows } = await scan(options, { labeledPR: true });
   const files = new Set();
   const labels = new Map();
   let complete = true;

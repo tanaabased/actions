@@ -20,7 +20,7 @@
 
 **Apply the group labels first, then add `ci:discovery-done` in a separate operation.** Until the selection is ready, the action returns an empty `files` list and an empty test matrix. The full `inventory` is always available.
 
-Listen for label additions and new commits in your pull request workflow:
+Subscribe to both PR activity types for the usual review workflow. `labeled` starts the selected tests when you add the done label. `synchronize` reruns the current selection when you push a commit while the done label is still on the PR.
 
 ```yaml
 on:
@@ -66,7 +66,7 @@ A later step in the same job can read `steps.tests.outputs.files` directly. To r
 
 ### Trigger a run when the selection is ready
 
-In the [Leia workflow](examples/leia.yml), adding `ci:api` prepares a selection. Adding `ci:discovery-done` returns the selected files. A push reruns the selection using the current labels while the done label remains on the PR.
+In the [Leia workflow](examples/leia.yml), adding `ci:api` prepares a selection. Adding `ci:discovery-done` returns the selected files.
 
 Adding another group or unrelated label produces no selected files on that event. To run a revised selection immediately, remove the done label, edit the groups, then reapply it.
 
@@ -93,12 +93,12 @@ After checkout and dependency installation, each runner passes its scenario to L
 
 ### Choose labels from JavaScript
 
-Use Node.js 24.8 or later with `@tanaab/actions` installed. From the PR checkout, list the labels a reviewer can choose across workflows:
+Use Node.js 24.8 or later with `@tanaab/actions` installed. From the PR checkout, list the labels a reviewer can choose. The catalog includes workflows that directly use the action and explicitly subscribe to `pull_request.labeled`. Each workflow’s `rerunsOnPush` flag tells you whether it also subscribes to `synchronize`.
 
 ```js
 import { buildTestCatalog } from '@tanaab/actions/test-discovery';
 
-const catalog = await buildTestCatalog({ event: 'pull_request' });
+const catalog = await buildTestCatalog();
 console.log(catalog.labels); // e.g. ['ci:api', 'ci:ui']
 ```
 
