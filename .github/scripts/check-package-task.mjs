@@ -30,6 +30,7 @@ const expected = [
   'README.md',
   'CHANGELOG.md',
   'LICENSE',
+  'test-discovery/API.md',
   '.lib/pack-result.cjs',
   '.lib/resolve-debug.sh',
   '.lib/resolve-runtime.mjs',

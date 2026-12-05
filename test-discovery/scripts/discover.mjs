@@ -61,6 +61,47 @@ async function findFiles(root, include, exclude) {
   return files.sort();
 }
 
+/**
+ * @typedef {object} DiscoveryGroup
+ * @property {string} id Basename of the immediate parent directory, or `root` for root-level files.
+ * @property {string} label Prefix followed by the group ID.
+ * @property {string} directory Path relative to the checkout, or `.` for its root.
+ * @property {string[]} files Sorted checkout-relative paths using forward slashes.
+ * @property {string} [color] Label color when supplied by the caller.
+ */
+
+/**
+ * @typedef {object} DiscoveryResult
+ * @property {DiscoveryGroup[]} inventory All matching groups, sorted by case-insensitive label.
+ * @property {DiscoveryGroup[]} groups Inventory entries selected by the supplied labels.
+ * @property {string[]} files Sorted paths across the selected groups.
+ * @property {{include: DiscoveryGroup[]}} matrix GitHub Actions matrix. Its `include` array contains the selected groups.
+ * @property {number} fileCount Number of selected files.
+ * @property {number} groupCount Number of selected groups.
+ */
+
+/**
+ * Discover test groups in a local checkout. Omit labels to list the available groups.
+ * Supply a label snapshot to select files. No GitHub credentials are required.
+ * Directories with matching files must have distinct group labels, including when
+ * compared case-insensitively. The label `ci:discovery-done` is reserved.
+ *
+ * @param {object} options
+ * @param {string} options.root Checkout directory to scan.
+ * @param {string} options.patterns One checkout-relative glob per line. Prefix exclusions with `!`.
+ * @param {string[]} [options.labels=[]] Label names to select, matched case-insensitively.
+ * @param {string} [options.prefix=ci:] Prefix for group labels.
+ * @param {string} [options.color] Six hexadecimal digits without a leading `#`.
+ * @returns {Promise<DiscoveryResult>} Inventory and selection from the same checkout.
+ * @example
+ * import { discoverTests } from '@tanaab/actions/test-discovery';
+ *
+ * const { inventory, files } = await discoverTests({
+ *   root: process.cwd(),
+ *   patterns: 'test/{api,ui}/*.spec.js',
+ *   labels: ['ci:api'],
+ * });
+ */
 export async function discoverTests({ root, patterns, labels = [], prefix = 'ci:', color }) {
   const { include, exclude } = parsePatterns(patterns);
   if (!prefix.trim() || /[\r\n]/u.test(prefix))

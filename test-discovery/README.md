@@ -92,6 +92,8 @@ const { inventory, files } = await discoverTests({
 });
 ```
 
+See the [JavaScript API reference](API.md) for the options and return types.
+
 ## Notes
 
 - Labels match case-insensitively. With no matching labels, the inventory is still available and both selection counts are zero.
