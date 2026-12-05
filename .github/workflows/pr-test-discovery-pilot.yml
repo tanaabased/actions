@@ -1,0 +1,61 @@
+name: Test discovery label pilot
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    if: >-
+      github.event.pull_request.number == 78 &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'ci:discovery-done') ||
+      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'ci:discovery-done')))
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.tests.outputs.matrix }}
+      count: ${{ steps.tests.outputs.group-count }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./test-discovery
+        id: tests
+        with:
+          patterns: test-discovery/test/pilot/**/*.test.mjs
+      - name: Verify the pilot selection
+        env:
+          MATRIX: ${{ steps.tests.outputs.matrix }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const { include } = JSON.parse(process.env.MATRIX);
+          assert.deepEqual(include.map(({ id, files }) => [id, files]), [
+            ['api', ['test-discovery/test/pilot/api/discover.test.mjs']],
+          ]);
+          JS
+
+  selected:
+    name: selected / ${{ matrix.id }}
+    needs: discover
+    if: needs.discover.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./setup-node
+      - name: Run selected tests
+        env:
+          FILES: ${{ toJSON(matrix.files) }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$PR_HEAD"
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          execFileSync(process.execPath, ['--test', '--', ...JSON.parse(process.env.FILES)], { stdio: 'inherit' });
+          JS
