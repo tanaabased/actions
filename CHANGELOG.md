@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+- Added `test-discovery` to select test files by pull request label, with the same discovery API available from `@tanaab/actions/test-discovery`.
+
 ## v1.1.0 - [November 20, 2026](https://github.com/tanaabased/actions/releases/tag/v1.1.0)
 
 ### Behavior changes and deprecations
