@@ -35,23 +35,110 @@ async function workflowPaths({ root, path }) {
   };
 }
 
-async function readWorkflow(root, path, { event, labeledPR }) {
-  // the filesystem discovery API and the composite action do not need a YAML parser
-  const { parse } = await import('yaml');
+function isDiscoveryStep(step) {
+  return /^(?:tanaabased\/actions\/test-discovery@.+|\.\/test-discovery)$/i.test(step?.uses);
+}
+
+function readWorkflowData() {
+  const reads = new Map();
+  return (path) => {
+    if (!reads.has(path)) {
+      // action inputs are strings, including unquoted numeric label colors
+      reads.set(
+        path,
+        import('yaml').then(async ({ parse }) =>
+          parse(await readFile(path, 'utf8'), { schema: 'failsafe' }),
+        ),
+      );
+    }
+    return reads.get(path);
+  };
+}
+
+function inspectReusableWorkflows(root, read) {
+  const inspected = new Map();
+
+  async function mayHideDiscovery(uses, ancestors = new Set()) {
+    // Only same-revision workflow files are available without fetching another ref.
+    if (typeof uses !== 'string' || !/^\.\/\.github\/workflows\/[^/\\@]+\.ya?ml$/.test(uses)) {
+      return true;
+    }
+    if (ancestors.has(uses)) return true;
+    if (inspected.has(uses)) return inspected.get(uses);
+
+    const result = await inspect(uses, new Set([...ancestors, uses]));
+    inspected.set(uses, result);
+    return result;
+  }
+
+  async function inspect(uses, ancestors) {
+    const path = resolve(root, uses);
+    let data;
+    try {
+      if ((await realpath(path)) !== path || !(await stat(path)).isFile()) return true;
+      data = await read(path);
+    } catch {
+      return true;
+    }
+
+    const events = workflowEvents(data?.on);
+    const jobs = data?.jobs;
+    if (
+      !events.includes('workflow_call') ||
+      !jobs ||
+      typeof jobs !== 'object' ||
+      Array.isArray(jobs)
+    ) {
+      return true;
+    }
+    for (const definition of Object.values(jobs)) {
+      if (definition?.uses !== undefined) {
+        if (await mayHideDiscovery(definition.uses, ancestors)) return true;
+      } else if (!Array.isArray(definition?.steps) || definition.steps.some(isDiscoveryStep)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return mayHideDiscovery;
+}
+
+function workflowEvents(on) {
+  return typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on ?? {});
+}
+
+async function readWorkflow(root, path, { event, labeledPR, read, diagnostics, mayHideDiscovery }) {
   const workflow = relative(root, path).split(sep).join('/');
   try {
-    // action inputs are strings, including unquoted numeric label colors
-    const data = parse(await readFile(path, 'utf8'), { schema: 'failsafe' });
+    const data = await read(path);
     const on = data?.on;
-    const events = typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on ?? {});
+    const events = workflowEvents(on);
     if (event && !events.includes(event)) return;
     const types = [on?.pull_request?.types].flat();
     if (labeledPR && !types.includes('labeled')) return;
     const steps = [];
     for (const [job, definition] of Object.entries(data?.jobs ?? {})) {
-      for (const [index, step] of (definition?.steps ?? []).entries()) {
-        if (!/^(?:tanaabased\/actions\/test-discovery@.+|\.\/test-discovery)$/i.test(step?.uses))
-          continue;
+      const uses = definition?.uses;
+      if (labeledPR && uses !== undefined && (await mayHideDiscovery(uses))) {
+        diagnostics.push({
+          workflow,
+          job,
+          reason: 'reusable-workflow',
+          ...(typeof uses === 'string' && { uses }),
+        });
+      }
+
+      const jobSteps = definition?.steps ?? [];
+      if (
+        labeledPR &&
+        definition?.strategy?.matrix !== undefined &&
+        jobSteps.some(isDiscoveryStep)
+      ) {
+        diagnostics.push({ workflow, job, reason: 'matrix' });
+      }
+      for (const [index, step] of jobSteps.entries()) {
+        if (!isDiscoveryStep(step)) continue;
         const { patterns, prefix = 'ci:', color } = step.with ?? {};
         const inputs = { patterns, prefix, ...(color ? { color } : {}) };
         if (typeof patterns !== 'string' || !patterns.trim()) {
@@ -77,11 +164,19 @@ async function readWorkflow(root, path, { event, labeledPR }) {
 async function scan(options, filter) {
   const { root, paths } = await workflowPaths(options);
   const workflows = [];
+  const diagnostics = [];
+  const read = readWorkflowData();
+  const scanOptions = {
+    ...filter,
+    read,
+    diagnostics,
+    mayHideDiscovery: inspectReusableWorkflows(root, read),
+  };
   for (const path of paths) {
-    const workflow = await readWorkflow(root, path, filter);
+    const workflow = await readWorkflow(root, path, scanOptions);
     if (workflow) workflows.push(workflow);
   }
-  return { root, workflows };
+  return { root, workflows, diagnostics };
 }
 
 /**
@@ -126,20 +221,35 @@ export async function listTestWorkflows(options = {}) {
 }
 
 /**
+ * @typedef {object} WorkflowCoverageDiagnostic
+ * @property {string} workflow Checkout-relative path of the workflow containing the job.
+ * @property {string} job Workflow job ID.
+ * @property {('matrix'|'reusable-workflow')} reason A direct discovery step runs under a matrix, or a reusable workflow contains or might contain discovery.
+ * @property {string} [uses] Reusable workflow reference, when present.
+ */
+
+/**
  * @typedef {object} WorkflowTestReport
  * @property {DiscoveryWorkflow[]} workflows Matching workflows and their per-step label inventories. A dynamic color is omitted from group metadata.
  * @property {string[]} files Sorted unique paths matched by all literal patterns, including steps with a dynamic prefix.
  * @property {string[]} labels Distinct known label names across workflows, matched case-insensitively.
- * @property {boolean} complete True when all discovery inputs could be read literally.
+ * @property {WorkflowCoverageDiagnostic[]} diagnostics Jobs whose discovery coverage could not be established. Empty when no workflow coverage gaps were found.
+ * @property {boolean} complete True when no coverage gaps or unresolved discovery inputs were found.
  */
 
 /**
  * Collect candidate tests and labels at the local checkout revision from workflows
- * that explicitly subscribe to `pull_request.labeled` and directly use test-discovery.
- * Branch and path filters and job conditions are not evaluated.
- * Each step retains its own inventory so callers can trace a
- * label to every workflow it affects. An empty inventory means zero matching
- * files. An unresolved step keeps its original expressions for the caller.
+ * that explicitly subscribe to `pull_request.labeled`. Each direct discovery step
+ * retains its inventory and any unresolved inputs. Branch and path filters and job
+ * conditions are not evaluated.
+ *
+ * Check `complete` before treating an empty catalog as proof that no tests matched.
+ * An incomplete catalog still includes known files and labels: see `diagnostics`
+ * for workflow coverage gaps and each step's `unresolved` list for dynamic inputs.
+ * The catalog does not expand matrices or inventory reusable workflows. It inspects
+ * same-revision local reusable calls, including nested calls, to skip those with no
+ * supported discovery steps. Other references are not fetched; uninspectable calls
+ * are reported as coverage gaps.
  *
  * @param {object} [options]
  * @param {string} [options.path] One workflow file or directory. Defaults to the checkout's `.github/workflows`.
@@ -148,7 +258,8 @@ export async function listTestWorkflows(options = {}) {
  * @example <caption>Find the label choices for a pull request</caption>
  * import { buildTestCatalog } from '@tanaab/actions/test-discovery';
  *
- * const { workflows, files, complete } = await buildTestCatalog();
+ * const { workflows, diagnostics, complete } = await buildTestCatalog();
+ * if (!complete) console.warn('Test catalog is incomplete', diagnostics);
  * for (const { workflow, steps } of workflows) {
  *   for (const { inventory, unresolved } of steps) {
  *     console.log(workflow, inventory, unresolved);
@@ -156,10 +267,10 @@ export async function listTestWorkflows(options = {}) {
  * }
  */
 export async function buildTestCatalog(options = {}) {
-  const { root, workflows } = await scan(options, { labeledPR: true });
+  const { root, workflows, diagnostics } = await scan(options, { labeledPR: true });
   const files = new Set();
   const labels = new Map();
-  let complete = true;
+  let complete = diagnostics.length === 0;
   for (const { workflow, steps } of workflows) {
     for (const step of steps) {
       if (step.unresolved.length) complete = false;
@@ -190,5 +301,11 @@ export async function buildTestCatalog(options = {}) {
       }
     }
   }
-  return { workflows, files: [...files].sort(), labels: [...labels.values()].sort(), complete };
+  return {
+    workflows,
+    files: [...files].sort(),
+    labels: [...labels.values()].sort(),
+    diagnostics,
+    complete,
+  };
 }
