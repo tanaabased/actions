@@ -1,5 +1,8 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+- Added `test-discovery` to return selected files when `ci:discovery-done` is added or a commit is pushed while it remains on the PR. Inspect candidate tests and labels across workflows that subscribe to `pull_request.labeled` through `@tanaab/actions/test-discovery`.
+- Added `setup-codex` to install standalone Codex and optionally bind an Agent System workspace in CI.
+
 ## v1.1.0 - [November 20, 2026](https://github.com/tanaabased/actions/releases/tag/v1.1.0)
 
 ### Behavior changes and deprecations

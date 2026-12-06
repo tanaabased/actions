@@ -9,10 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tanaabased/actions/actions/workflows/pr-ssh-test-key.yml"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-ssh-test-key.yml?event=pull_request&amp;label=PR%20tests" alt="PR tests" /></a>
+  <a href="https://github.com/tanaabased/actions/releases/latest"><img src="https://img.shields.io/github/v/release/tanaabased/actions?label=STABLE&amp;color=blue" alt="Latest stable catalog release" /></a>
+  <a href="https://github.com/tanaabased/actions/actions/workflows/pr-ssh-test-key.yml?query=event%3Apull_request"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/actions/pr-ssh-test-key.yml?event=pull_request&amp;label=TESTS" alt="ssh-test-key pull request test status" /></a>
 </p>
 
-Supported runners: Linux (`ubuntu-24.04`) and macOS (`macos-26`).
+<p align="center">
+  <a href="https://github.com/tanaabased/actions/blob/main/.github/workflows/pr-ssh-test-key.yml"><img src="https://img.shields.io/badge/OS-Ubuntu%2024.04-6f42c1" alt="Ubuntu 24.04 runner" /></a>
+  <a href="https://github.com/tanaabased/actions/blob/main/.github/workflows/pr-ssh-test-key.yml"><img src="https://img.shields.io/badge/OS-macOS%2026-6f42c1" alt="macOS 26 runner" /></a>
+</p>
 
 ## Usage
 

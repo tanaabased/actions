@@ -6,8 +6,9 @@
   from inputs or the workspace and bundled helpers from `GITHUB_ACTION_PATH`.
   Keep catalog package names, fixtures, and release policy in repository automation.
 - Put each public action in a root `<name>/` with `action.yml` and `README.md`.
-  Action-owned helpers belong in `<name>/scripts/`, fixtures in `<name>/test/fixture/`,
-  shared runtime in `.lib/`, and repository-only checks in `.github/scripts/`.
+  Put action-owned entrypoints in `<name>/scripts/`, import-only modules in `<name>/lib/`,
+  fixtures in `<name>/test/fixture/`, shared runtime in `.lib/`, and repository-only
+  checks in `.github/scripts/`.
   Compose public actions; never reach into another action's private files.
 - Prefer composite actions inside caller-owned jobs. Use reusable workflows only
   for contracts that require job topology, runners, services, environments,
@@ -40,8 +41,9 @@
 - Keep each action self-contained: store its README artwork as
   `<name>/icon.svg` and link it from that action's README.
 - Use a consistent README header: action name, centered artwork, concise
-  centered purpose, and one live PR-test badge linked to that action's PR
-  workflow. Keep explanatory usage and contract details in their existing
+  centered purpose, then two centered badge rows. Pair the blue catalog
+  STABLE badge with one live action-test badge linked to its PR runs. Show the
+  operating systems and versions covered by that workflow as purple OS badges. Keep explanatory usage and contract details in their existing
   sections. Do not add category text inside artwork when the README already
   communicates the action's purpose.
 - Group artwork by action role: setup/runtime installation is **Setup**;

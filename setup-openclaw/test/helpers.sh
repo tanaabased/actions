@@ -4,8 +4,8 @@ set -euo pipefail
 
 action_root="$(cd "$(dirname "$0")/.." && pwd)"
 command_dir="$action_root/scripts"
-# shellcheck source=setup-openclaw/scripts/lib/openclaw-common.sh
-source "$command_dir/lib/openclaw-common.sh"
+# shellcheck source=setup-openclaw/lib/openclaw-common.sh
+source "$command_dir/../lib/openclaw-common.sh"
 test_root="$(mktemp -d)"
 test_root="$(cd "$test_root" && pwd -P)"
 test_pid=''

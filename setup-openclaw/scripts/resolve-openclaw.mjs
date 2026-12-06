@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { resolvePackageSpec } from '../../../.lib/resolve-package.mjs';
+import { resolvePackageSpec } from '../../.lib/resolve-package.mjs';
 
 const [versionInput = '', packageJsonPath = '', packageField = ''] = process.argv.slice(2);
 

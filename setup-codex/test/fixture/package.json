@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "devDependencies": {
+    "@openai/codex": "0.164.0"
+  }
+}

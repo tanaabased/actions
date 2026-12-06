@@ -1,0 +1,28 @@
+name: Selected Mocha specs
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  mocha:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: tests
+        uses: tanaabased/actions/test-discovery@v1
+        with:
+          patterns: test/**/*.spec.js
+      - uses: tanaabased/actions/setup-node@v1
+      - name: Run selected specs
+        if: steps.tests.outputs.file-count != '0'
+        env:
+          SPECS: ${{ steps.tests.outputs.files }}
+        run: |
+          npm ci
+          # keep project-wide spec globs out of this targeted run
+          jq -j '.[] | ., "\u0000"' <<< "$SPECS" |
+            xargs -0 ./node_modules/.bin/mocha --no-config --no-package --

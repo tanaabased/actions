@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import { setupInputs, validateSetup } from './setup-inputs.mjs';
+import { setupInputs, validateSetup } from '../lib/setup-inputs.mjs';
 
 try {
   const values = Object.fromEntries(

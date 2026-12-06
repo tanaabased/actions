@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { packFilename, parsePackResult } from '../../.lib/pack-result.cjs';
-import { command, report } from '../scripts/lib/command.mjs';
-import { redact } from '../scripts/lib/redact.mjs';
+import { command, report } from '../../.lib/agent-system/command.mjs';
+import { redact } from '../../.lib/agent-system/redact.mjs';
 
 test('stdout-only failure and a broken diagnostic renderer cannot mask command status', async () => {
   const script =

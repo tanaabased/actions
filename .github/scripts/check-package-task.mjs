@@ -30,6 +30,12 @@ const expected = [
   'README.md',
   'CHANGELOG.md',
   'LICENSE',
+  'test-discovery/API.md',
+  '.lib/agent-system/artifact.mjs',
+  '.lib/agent-system/command.mjs',
+  '.lib/agent-system/redact.mjs',
+  '.lib/agent-system/selector.mjs',
+  '.lib/secret-service.sh',
   '.lib/pack-result.cjs',
   '.lib/resolve-debug.sh',
   '.lib/resolve-runtime.mjs',
@@ -37,7 +43,7 @@ const expected = [
 ];
 for (const action of actions) {
   expected.push(`${action}/action.yml`, `${action}/README.md`, `${action}/icon.svg`);
-  for (const directory of ['scripts', 'examples']) {
+  for (const directory of ['scripts', 'lib', 'examples']) {
     const path = join(root, action, directory);
     if (existsSync(path)) {
       const publicFiles = files(path, `${action}/${directory}`).filter(
@@ -63,7 +69,6 @@ try {
       consumer,
       '--cache',
       join(consumer, '.cache'),
-      '--offline',
       '--ignore-scripts',
       '--no-audit',
       '--no-fund',
@@ -77,6 +82,25 @@ try {
     files(installed).sort(),
     expected.sort(),
     'Packed catalog has missing or unexpected files',
+  );
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import assert from 'node:assert/strict';
+       import { buildTestCatalog, discoverTests, listTestWorkflows } from '@tanaab/actions/test-discovery';
+       const file = 'node_modules/@tanaab/actions/test-discovery/action.yml';
+       const result = await discoverTests({ root: '.', patterns: file, labels: ['ci:test-discovery'] });
+       assert.deepEqual(result.files, [file]);
+       const options = {root: '.', path: 'node_modules/@tanaab/actions/test-discovery/examples'};
+       const workflows = await listTestWorkflows(options);
+       assert.equal(workflows.length, 2);
+       const report = await buildTestCatalog(options);
+       assert.deepEqual(report.workflows.map(w => w.workflow), workflows.map(w => w.workflow));
+       assert.equal(report.complete, true);`,
+    ],
+    { cwd: consumer },
   );
   const packedManifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'));
   assert.equal(packedManifest.name, '@tanaab/actions');

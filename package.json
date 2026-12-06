@@ -31,31 +31,42 @@
   ],
   "packageManager": "bun@1.4.2",
   "scripts": {
+    "docs:api": "node .github/scripts/discovery-api-docs.mjs",
+    "docs:api:check": "node .github/scripts/discovery-api-docs.mjs --check",
     "lint:eslint": "bun run --bun eslint .",
     "format:check": "bun run --bun prettier . --check --ignore-unknown",
     "format:write": "bun run --bun prettier . --write --ignore-unknown",
     "lint": "bun run lint:eslint && bun run format:check",
     "test:unit": "node --test .lib/test/*.spec.mjs",
-    "test:component": "node --test .lib/test/*.component.mjs"
+    "test:component": "node --test .lib/test/*.component.mjs test-discovery/test/*.component.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
-    "prettier": "^3.10.1",
-    "eslint-config-prettier": "^10.1.8"
+    "jsdoc-to-markdown": "^9.1.3",
+    "prettier": "^3.10.1"
+  },
+  "exports": {
+    "./test-discovery": "./test-discovery/lib/index.mjs",
+    "./*": "./*"
   },
   "files": [
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
+    ".lib/agent-system/*.mjs",
+    ".lib/secret-service.sh",
     ".lib/pack-result.cjs",
     ".lib/resolve-debug.sh",
     ".lib/resolve-runtime.mjs",
     ".lib/resolve-package.mjs",
     "[!.]*/action.yml",
     "[!.]*/README.md",
+    "test-discovery/API.md",
     "[!.]*/icon.svg",
+    "[!.]*/lib/**",
     "[!.]*/scripts/**",
     "[!.]*/examples/**",
     "[!.]*/LICENSE*",
@@ -67,5 +78,8 @@
     "access": "public",
     "registry": "https://registry.npmjs.org"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
 }

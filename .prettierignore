@@ -8,6 +8,9 @@ _site
 .vitepress/dist
 bun.lock
 
+# Prettier formats the generated Markdown but cannot parse JSDoc's Handlebars partials.
+/.github/scripts/discovery-api-docs.hbs
+
 # Intentionally malformed Codex manifests for parser rejection and precedence tests.
 /validate-codex-plugin/test/fixture/invalid-overlay/.codex-plugin/plugin.json
 /validate-codex-plugin/test/fixture/malformed/.codex-plugin/plugin.json
