@@ -102,7 +102,7 @@ const catalog = await buildTestCatalog();
 console.log(catalog.labels); // e.g. ['ci:api', 'ci:ui']
 ```
 
-The [reviewer example](examples/review-labels.mjs) also accepts relevant test paths. Copy it to `examples/` in your checkout and run `node examples/review-labels.mjs test/api/login.spec.js` to print the labels covering that file. It reports inputs that need runtime context. Applying a label selects the whole group in every matching workflow.
+The [reviewer example](examples/review-labels.mjs) also accepts relevant test paths. Copy it to `examples/` in your checkout and run `node examples/review-labels.mjs test/api/login.spec.js` to print the labels covering that file. It warns about workflow coverage gaps and inputs that need runtime context. Check `catalog.complete` before treating an empty label list as proof there are no tests to select. Applying a label selects the whole group in every matching workflow.
 
 ### Preview the files for chosen labels
 

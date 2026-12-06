@@ -32,18 +32,25 @@ const workflows = await listTestWorkflows({ event: 'push' });
 ## `buildTestCatalog(options)`
 
 Collect candidate tests and labels at the local checkout revision from workflows
-that explicitly subscribe to `pull_request.labeled` and directly use test-discovery.
-Branch and path filters and job conditions are not evaluated.
-Each step retains its own inventory so callers can trace a
-label to every workflow it affects. An empty inventory means zero matching
-files. An unresolved step keeps its original expressions for the caller.
+that explicitly subscribe to `pull_request.labeled`. Each direct discovery step
+retains its inventory and any unresolved inputs. Branch and path filters and job
+conditions are not evaluated.
+
+Check `complete` before treating an empty catalog as proof that no tests matched.
+An incomplete catalog still includes known files and labels: see `diagnostics`
+for workflow coverage gaps and each step's `unresolved` list for dynamic inputs.
+The catalog does not expand matrices or inventory reusable workflows. It inspects
+same-revision local reusable calls, including nested calls, to skip those with no
+supported discovery steps. Other references are not fetched; uninspectable calls
+are reported as coverage gaps.
 
 ### Find the label choices for a pull request
 
 ```js
 import { buildTestCatalog } from '@tanaab/actions/test-discovery';
 
-const { workflows, files, complete } = await buildTestCatalog();
+const { workflows, diagnostics, complete } = await buildTestCatalog();
+if (!complete) console.warn('Test catalog is incomplete', diagnostics);
 for (const { workflow, steps } of workflows) {
   for (const { inventory, unresolved } of steps) {
     console.log(workflow, inventory, unresolved);
@@ -140,18 +147,32 @@ const { files } = await discoverTests({
 | [rerunsOnPush] | <code>boolean</code>                                                       | Included by `buildTestCatalog()`. True when the workflow also subscribes to `pull_request.synchronize`. |
 | steps          | [<code>Array.&lt;WorkflowDiscoveryStep&gt;</code>](#WorkflowDiscoveryStep) | Direct invocations of the discovery action.                                                             |
 
+<a name="WorkflowCoverageDiagnostic"></a>
+
+### WorkflowCoverageDiagnostic
+
+**Properties**
+
+| Name     | Type                                                                          | Description                                                                                              |
+| -------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| workflow | <code>string</code>                                                           | Checkout-relative path of the workflow containing the job.                                               |
+| job      | <code>string</code>                                                           | Workflow job ID.                                                                                         |
+| reason   | <code>&#x27;matrix&#x27;</code> \| <code>&#x27;reusable-workflow&#x27;</code> | A direct discovery step runs under a matrix, or a reusable workflow contains or might contain discovery. |
+| [uses]   | <code>string</code>                                                           | Reusable workflow reference, when present.                                                               |
+
 <a name="WorkflowTestReport"></a>
 
 ### WorkflowTestReport
 
 **Properties**
 
-| Name      | Type                                                               | Description                                                                                              |
-| --------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| workflows | [<code>Array.&lt;DiscoveryWorkflow&gt;</code>](#DiscoveryWorkflow) | Matching workflows and their per-step label inventories. A dynamic color is omitted from group metadata. |
-| files     | <code>Array.&lt;string&gt;</code>                                  | Sorted unique paths matched by all literal patterns, including steps with a dynamic prefix.              |
-| labels    | <code>Array.&lt;string&gt;</code>                                  | Distinct known label names across workflows, matched case-insensitively.                                 |
-| complete  | <code>boolean</code>                                               | True when all discovery inputs could be read literally.                                                  |
+| Name        | Type                                                                                 | Description                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| workflows   | [<code>Array.&lt;DiscoveryWorkflow&gt;</code>](#DiscoveryWorkflow)                   | Matching workflows and their per-step label inventories. A dynamic color is omitted from group metadata. |
+| files       | <code>Array.&lt;string&gt;</code>                                                    | Sorted unique paths matched by all literal patterns, including steps with a dynamic prefix.              |
+| labels      | <code>Array.&lt;string&gt;</code>                                                    | Distinct known label names across workflows, matched case-insensitively.                                 |
+| diagnostics | [<code>Array.&lt;WorkflowCoverageDiagnostic&gt;</code>](#WorkflowCoverageDiagnostic) | Jobs whose discovery coverage could not be established. Empty when no workflow coverage gaps were found. |
+| complete    | <code>boolean</code>                                                                 | True when no coverage gaps or unresolved discovery inputs were found.                                    |
 
 <a name="DiscoveryGroup"></a>
 

@@ -6,6 +6,14 @@ const paths = new Set(process.argv.slice(2));
 const catalog = await buildTestCatalog();
 const matches = new Set();
 
+for (const { workflow, job, reason, uses } of catalog.diagnostics) {
+  const detail =
+    reason === 'matrix'
+      ? 'discovery matrix not expanded'
+      : `reusable workflow may hide discovery${uses ? `: ${uses}` : ''}`;
+  process.stderr.write(`${workflow} (${job}): ${detail}\n`);
+}
+
 for (const { workflow, steps } of catalog.workflows) {
   for (const { job, inventory, unresolved } of steps) {
     if (unresolved.length) {

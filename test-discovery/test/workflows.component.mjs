@@ -102,6 +102,7 @@ jobs:
     workflows: [],
     files: [],
     labels: [],
+    diagnostics: [],
     complete: true,
   });
   const listed = await listTestWorkflows({ root, event: 'pull_request' });
@@ -146,6 +147,7 @@ jobs:
     workflows: [{ steps, events, rerunsOnPush }],
     files,
     labels,
+    diagnostics,
     complete,
   } = await buildTestCatalog({ path });
   assert.deepEqual(events, ['pull_request', 'workflow_dispatch']);
@@ -160,5 +162,146 @@ jobs:
   assert.equal(steps[3].inventory[0].color, undefined);
   assert.deepEqual(files, ['api.txt']);
   assert.deepEqual(labels, ['ci:root', 'suite:root']);
+  assert.deepEqual(diagnostics, []);
   assert.equal(complete, false);
+});
+
+test('reports a literal discovery step under a matrix without dropping its inventory', async (t) => {
+  const root = await checkout(t);
+  const path = join(root, '.github/workflows/matrix.yml');
+  await writeFile(join(root, 'api.txt'), '');
+  await writeFile(
+    path,
+    `on:
+  pull_request:
+    types: [labeled]
+jobs:
+  discover:
+    strategy:
+      matrix:
+        suite: [api, ui]
+    steps:
+      - uses: ./test-discovery
+        with:
+          patterns: api.txt
+  consume:
+    strategy:
+      matrix: \${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - run: echo test
+`,
+  );
+  const report = await buildTestCatalog({ root });
+  assert.equal(report.complete, false);
+  assert.deepEqual(report.diagnostics, [
+    { workflow: '.github/workflows/matrix.yml', job: 'discover', reason: 'matrix' },
+  ]);
+  assert.deepEqual(report.files, ['api.txt']);
+  assert.deepEqual(report.labels, ['ci:root']);
+  const [step] = report.workflows[0].steps;
+  assert.deepEqual(step.inventory[0].files, ['api.txt']);
+  assert.deepEqual(step.unresolved, []);
+});
+
+test('distinguishes harmless local reusable workflows from incomplete caller-only catalogs', async (t) => {
+  const root = await checkout(t);
+  const directory = join(root, '.github/workflows');
+  const writeWorkflow = (name, contents) => writeFile(join(directory, name + '.yml'), contents);
+  await writeWorkflow(
+    'safe',
+    `on: workflow_call
+jobs:
+  build:
+    strategy:
+      matrix:
+        runtime: [24, 26]
+    steps:
+      - run: echo build
+`,
+  );
+  await writeWorkflow(
+    'discovery',
+    `on: workflow_call
+jobs:
+  tests:
+    steps:
+      - uses: ./test-discovery
+        with:
+          patterns: hidden.txt
+`,
+  );
+  await writeFile(join(root, 'hidden.txt'), '');
+  await writeWorkflow(
+    'wrapper',
+    `on: workflow_call
+jobs:
+  nested:
+    uses: ./.github/workflows/discovery.yml
+`,
+  );
+  await writeWorkflow(
+    'push-only',
+    `on: push
+jobs:
+  remote:
+    uses: org/repo/.github/workflows/unavailable.yml@main
+`,
+  );
+
+  const caller = `on:
+  pull_request:
+    types: [labeled]
+jobs:
+  build:
+    uses: ./.github/workflows/safe.yml
+`;
+  await writeWorkflow('pr', caller);
+  assert.deepEqual(await buildTestCatalog({ root }), {
+    workflows: [],
+    files: [],
+    labels: [],
+    diagnostics: [],
+    complete: true,
+  });
+  const references = {
+    nested: './.github/workflows/wrapper.yml',
+    remote: 'org/repo/.github/workflows/unavailable.yml@main',
+    missing: './.github/workflows/missing.yml',
+  };
+  await writeWorkflow(
+    'pr',
+    caller +
+      Object.entries(references)
+        .map(([job, uses]) => `  ${job}:\n    uses: ${uses}\n`)
+        .join(''),
+  );
+  // Also exercise a single-file query: local targets aren't part of its initial scan.
+  const options = { root, path: '.github/workflows/pr.yml' };
+  assert.deepEqual(await buildTestCatalog(options), {
+    workflows: [],
+    files: [],
+    labels: [],
+    diagnostics: [
+      {
+        workflow: '.github/workflows/pr.yml',
+        job: 'nested',
+        reason: 'reusable-workflow',
+        uses: references.nested,
+      },
+      {
+        workflow: '.github/workflows/pr.yml',
+        job: 'remote',
+        reason: 'reusable-workflow',
+        uses: references.remote,
+      },
+      {
+        workflow: '.github/workflows/pr.yml',
+        job: 'missing',
+        reason: 'reusable-workflow',
+        uses: references.missing,
+      },
+    ],
+    complete: false,
+  });
+  assert.deepEqual(await listTestWorkflows(options), []);
 });
