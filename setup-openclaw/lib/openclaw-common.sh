@@ -196,7 +196,7 @@ run_openclaw() (
 redact_stream() {
   # Supplied by each executable entrypoint.
   # shellcheck disable=SC2154
-  node "$command_dir/lib/redact-stream.mjs"
+  node "$command_dir/redact-stream.mjs"
 }
 
 read_gateway_pid() {

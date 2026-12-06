@@ -118,7 +118,7 @@ runs:
         SETUP_NEEDS_SSH_KEY: ${{ inputs.needs-ssh-key }}
         SETUP_OP_CACHE: ${{ inputs.op-cache }}
         SETUP_YOLO: ${{ inputs.yolo }}
-      run: node "$GITHUB_ACTION_PATH/scripts/lib/action-inputs.mjs"
+      run: node "$GITHUB_ACTION_PATH/scripts/action-inputs.mjs"
 
     - id: debug
       name: Resolve debug mode
@@ -149,7 +149,7 @@ runs:
 
         resolution_file="$(mktemp "$RUNNER_TEMP/setup-openclaw-resolution.XXXXXX")"
         trap 'rm -f "$resolution_file"' EXIT
-        if ! node "$GITHUB_ACTION_PATH/scripts/lib/resolve-openclaw.mjs" \
+        if ! node "$GITHUB_ACTION_PATH/scripts/resolve-openclaw.mjs" \
           "$VERSION_SPEC" "$package_json_path" "$PACKAGE_FIELD" > "$resolution_file"; then
           echo '::error::OpenClaw version resolution failed'
           exit 1
@@ -275,7 +275,7 @@ runs:
       run: |
         node "$GITHUB_ACTION_PATH/scripts/lib/setup-progress.mjs" reset source-resolution
         selection_file="$(mktemp "$RUNNER_TEMP/openclaw-selection.XXXXXX")"
-        node "$GITHUB_ACTION_PATH/scripts/lib/agent-system.mjs" prepare "$AGENT_SYSTEM" "$selection_file"
+        node "$GITHUB_ACTION_PATH/scripts/agent-system.mjs" prepare "$AGENT_SYSTEM" "$selection_file"
 
     - name: Set up source-selected Bun
       if: steps.agent-system.outputs.bun-version != ''
@@ -329,5 +329,5 @@ runs:
         AGENT_SYSTEM: ${{ inputs.agent-system }}
       run: |
         if [[ -f "$SELECTION_FILE" ]]; then
-          node "$GITHUB_ACTION_PATH/scripts/lib/agent-system.mjs" cleanup "$AGENT_SYSTEM" "$SELECTION_FILE"
+          node "$GITHUB_ACTION_PATH/scripts/agent-system.mjs" cleanup "$AGENT_SYSTEM" "$SELECTION_FILE"
         fi

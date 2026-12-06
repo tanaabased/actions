@@ -6,8 +6,9 @@
   from inputs or the workspace and bundled helpers from `GITHUB_ACTION_PATH`.
   Keep catalog package names, fixtures, and release policy in repository automation.
 - Put each public action in a root `<name>/` with `action.yml` and `README.md`.
-  Action-owned helpers belong in `<name>/scripts/`, fixtures in `<name>/test/fixture/`,
-  shared runtime in `.lib/`, and repository-only checks in `.github/scripts/`.
+  Put action-owned entrypoints in `<name>/scripts/`, import-only modules in `<name>/lib/`,
+  fixtures in `<name>/test/fixture/`, shared runtime in `.lib/`, and repository-only
+  checks in `.github/scripts/`.
   Compose public actions; never reach into another action's private files.
 - Prefer composite actions inside caller-owned jobs. Use reusable workflows only
   for contracts that require job topology, runners, services, environments,

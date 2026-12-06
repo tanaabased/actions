@@ -43,7 +43,7 @@ const expected = [
 ];
 for (const action of actions) {
   expected.push(`${action}/action.yml`, `${action}/README.md`, `${action}/icon.svg`);
-  for (const directory of ['scripts', 'examples']) {
+  for (const directory of ['scripts', 'lib', 'examples']) {
     const path = join(root, action, directory);
     if (existsSync(path)) {
       const publicFiles = files(path, `${action}/${directory}`).filter(

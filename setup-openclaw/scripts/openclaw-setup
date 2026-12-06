@@ -3,8 +3,8 @@
 set -euo pipefail
 
 command_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=setup-openclaw/scripts/lib/openclaw-common.sh
-source "$command_dir/lib/openclaw-common.sh"
+# shellcheck source=setup-openclaw/lib/openclaw-common.sh
+source "$command_dir/../lib/openclaw-common.sh"
 
 profile="${OPENCLAW_PROFILE:-}"
 workspace="${OPENCLAW_WORKSPACE:-}"
@@ -93,7 +93,7 @@ SETUP_PROFILE="$profile" SETUP_WORKSPACE="$workspace" SETUP_STATE_DIR="$state_di
   SETUP_MODEL="$model" SETUP_AGENT_SYSTEM="$agent_system" SETUP_OP_CACHE="$op_cache" \
   SETUP_NEEDS_SECRET_SERVICE="$needs_secret_service" SETUP_NEEDS_SSH_KEY="$needs_ssh_key" \
   SETUP_YOLO="$yolo" SETUP_RUN='' GITHUB_OUTPUT=/dev/null \
-  node "$command_dir/lib/action-inputs.mjs"
+  node "$command_dir/action-inputs.mjs"
 [[ -n "$workspace" && -n "$state_dir" ]] || error 'run setup-openclaw first or supply workspace and state-dir together' 2
 umask 077
 configure_context "$profile" "$workspace" "$state_dir" true
@@ -109,7 +109,7 @@ cleanup_setup() {
   local status=$? index
   trap - EXIT
   if [[ -n "$selection_file" && -f "$selection_file" ]]; then
-    node "$command_dir/lib/agent-system.mjs" cleanup "$agent_system" "$selection_file" || true
+    node "$command_dir/agent-system.mjs" cleanup "$agent_system" "$selection_file" || true
   fi
   if ((status != 0)); then
     for ((index=0; index<${#fixture_pids[@]}; index++)); do
@@ -164,9 +164,9 @@ esac
 if [[ -n "$agent_system" ]]; then
   if [[ -z "$selection_file" ]]; then
     selection_file="$(mktemp "$RUNNER_TEMP/openclaw-selection.XXXXXX")"
-    GITHUB_OUTPUT=/dev/null node "$command_dir/lib/agent-system.mjs" prepare "$agent_system" "$selection_file"
+    GITHUB_OUTPUT=/dev/null node "$command_dir/agent-system.mjs" prepare "$agent_system" "$selection_file"
   fi
-  node "$command_dir/lib/agent-system.mjs" install "$agent_system" "$selection_file"
+  node "$command_dir/agent-system.mjs" install "$agent_system" "$selection_file"
 fi
 if [[ "$yolo" == true ]]; then run_setup_command run_openclaw exec-policy preset yolo; fi
 # Validate the final combined configuration after all setup operations.

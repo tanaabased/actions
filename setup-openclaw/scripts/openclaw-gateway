@@ -3,8 +3,8 @@
 set -euo pipefail
 
 command_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=setup-openclaw/scripts/lib/openclaw-common.sh
-source "$command_dir/lib/openclaw-common.sh"
+# shellcheck source=setup-openclaw/lib/openclaw-common.sh
+source "$command_dir/../lib/openclaw-common.sh"
 
 action=''
 profile=''

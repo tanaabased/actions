@@ -1,5 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises';
-import { discoverTests, doneGroupId } from './discover.mjs';
+import { discoverTests, doneGroupId } from '../lib/discover.mjs';
 
 try {
   const {

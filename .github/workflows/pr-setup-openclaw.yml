@@ -129,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          resolver="$GITHUB_WORKSPACE/setup-openclaw/scripts/lib/resolve-openclaw.mjs"
+          resolver="$GITHUB_WORKSPACE/setup-openclaw/scripts/resolve-openclaw.mjs"
           fixture_dir="$GITHUB_WORKSPACE/setup-openclaw/test/fixture"
 
           resolve_version() {

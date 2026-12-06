@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runArtifactTask } from '../../../.lib/agent-system/artifact.mjs';
-import { progress } from './setup-progress.mjs';
+import { runArtifactTask } from '../../.lib/agent-system/artifact.mjs';
+import { progress } from './lib/setup-progress.mjs';
 
 await runArtifactTask({
   verbose: process.env.SETUP_OPENCLAW_DEBUG === 'true',

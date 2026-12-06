@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { selectAgentSystem } from '../../../.lib/agent-system/selector.mjs';
+import { selectAgentSystem } from '../../.lib/agent-system/selector.mjs';
 
 export const setupInputs = [
   'profile',

@@ -5,7 +5,7 @@ import { format, resolveConfig } from 'prettier';
 const output = 'test-discovery/API.md';
 const data = [];
 for (const module of ['workflows', 'discover']) {
-  const source = await readFile(`test-discovery/scripts/${module}.mjs`, 'utf8');
+  const source = await readFile(`test-discovery/lib/${module}.mjs`, 'utf8');
   data.push(...(await jsdoc2md.getTemplateData({ source, 'no-cache': true })));
 }
 const reference = await jsdoc2md.render({

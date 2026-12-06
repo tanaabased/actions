@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { selectAgentSystem } from '../../.lib/agent-system/selector.mjs';
-import { setupInputs } from '../scripts/lib/setup-inputs.mjs';
+import { setupInputs } from '../lib/setup-inputs.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const action = readFileSync(join(root, 'action.yml'), 'utf8');
@@ -62,7 +62,7 @@ function environment(directory) {
   };
 }
 function inputs(env) {
-  return spawnSync(process.execPath, [join(root, 'scripts/lib/action-inputs.mjs')], {
+  return spawnSync(process.execPath, [join(root, 'scripts/action-inputs.mjs')], {
     env,
     encoding: 'utf8',
   });
@@ -434,7 +434,7 @@ else { console.error('token=dependency-sentinel');process.exit(29); }
     const helper = (...args) =>
       spawnSync(
         process.execPath,
-        [join(root, 'scripts/lib/agent-system.mjs'), ...args, selector, selection],
+        [join(root, 'scripts/agent-system.mjs'), ...args, selector, selection],
         { env, encoding: 'utf8' },
       );
     assert.equal(helper('prepare').status, 0);
@@ -484,7 +484,7 @@ test('runtime inspection requires loading and output path without internal layou
     install: { installPath: '/plugin' },
   };
   const inspect = (value) =>
-    spawnSync(process.execPath, [join(root, 'scripts/lib/verify-runtime.mjs'), '0.6.0'], {
+    spawnSync(process.execPath, [join(root, 'scripts/verify-runtime.mjs'), '0.6.0'], {
       input: JSON.stringify(value),
       encoding: 'utf8',
     });
