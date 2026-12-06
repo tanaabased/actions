@@ -1,7 +1,7 @@
 <h1 align="center">setup-codex</h1>
 
 <p align="center">
-  <img src="icon.svg" alt="Terminal prompt in a green circle" width="180" />
+  <img src="icon.svg" alt="OpenAI logo in a green circle" width="180" />
 </p>
 
 <p align="center">Set up standalone Codex and optionally bind an Agent System workspace.</p>

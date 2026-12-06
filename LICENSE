@@ -49,8 +49,9 @@ Software and artwork licenses do not grant trademark rights.
 - vitepress-build-check/icon.svg: VitePress logo paths, from
   https://vitepress.dev/vitepress-logo-large.svg
   Converted to flat outlines. MIT notice reproduced below.
-- validate-codex-plugin/icon.svg and publish-codex-plugin/icon.svg: OpenAI
-  mark from Simple Icons v14, recolored; publication adds a deprecated ribbon.
+- setup-codex/icon.svg, validate-codex-plugin/icon.svg, and
+  publish-codex-plugin/icon.svg: OpenAI mark from Simple Icons v14, recolored.
+  The publishing icon adds a deprecated ribbon.
   https://github.com/simple-icons/simple-icons/blob/14.0.0/icons/openai.svg
   Brand guidance: https://openai.com/brand/
 - publish-repo/icon.svg: Git mark from Simple Icons v14, recolored.
