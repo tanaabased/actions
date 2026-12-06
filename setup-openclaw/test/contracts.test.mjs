@@ -14,7 +14,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { selectAgentSystem, setupInputs } from '../scripts/lib/setup-inputs.mjs';
+import { selectAgentSystem } from '../../.lib/agent-system/selector.mjs';
+import { setupInputs } from '../scripts/lib/setup-inputs.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const action = readFileSync(join(root, 'action.yml'), 'utf8');

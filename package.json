@@ -49,6 +49,8 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
+    ".lib/agent-system/*.mjs",
+    ".lib/secret-service.sh",
     ".lib/pack-result.cjs",
     ".lib/resolve-debug.sh",
     ".lib/resolve-runtime.mjs",
