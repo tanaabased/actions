@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 
-import { command } from '../scripts/lib/command.mjs';
-import { redact, redactedLines } from '../scripts/lib/redact.mjs';
+import { command } from '../../.lib/agent-system/command.mjs';
+import { redact, redactedLines } from '../../.lib/agent-system/redact.mjs';
 
 const outputScript = `
 const fs = require('node:fs');

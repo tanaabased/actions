@@ -1,0 +1,86 @@
+name: Test action / setup-codex
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: install / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/check-debug-contract.sh setup-codex
+      - uses: ./setup-codex
+        id: setup
+        with:
+          package-json: setup-codex/test/fixture/package.json
+          needs-secret-service: ${{ runner.os == 'Linux' }}
+      - name: Verify standalone CLI and isolated home
+        env:
+          EXECUTABLE: ${{ steps.setup.outputs.executable-path }}
+          VERSION: ${{ steps.setup.outputs.version }}
+          BOUND: ${{ steps.setup.outputs.workspace }}
+        run: |
+          test "$VERSION" = 0.164.0
+          test "$(command -v codex)" = "$EXECUTABLE"
+          test "$(codex --version)" = "codex-cli $VERSION"
+          test -d "$CODEX_HOME" && test "$CODEX_TOOLS_CODEX_HOME" = "$CODEX_HOME"
+          test -z "$BOUND"
+      - name: Verify Secret Service
+        if: runner.os == 'Linux'
+        run: |
+          printf fixture | secret-tool store --label=setup-codex test setup-codex
+          test "$(secret-tool lookup test setup-codex)" = fixture
+          secret-tool clear test setup-codex
+
+  bound:
+    name: bound-workspace / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare default agent workspace
+        run: cp setup-codex/test/fixture/agent.yaml agent.yaml
+      - uses: ./setup-codex
+        id: setup
+        with:
+          version: 0.164.0
+          agent-system: github:tanaabased/openclaw-agent-system#b994072620de87f531e468c14dbbe2c8d10ce208
+      - name: Verify installed plugin and bound launcher
+        env:
+          BOUND: ${{ steps.setup.outputs.workspace }}
+          PLUGIN: ${{ steps.setup.outputs.agent-system-plugin-path }}
+          ARCHIVE: ${{ steps.setup.outputs.agent-system-artifact-path }}
+        run: |
+          test "$BOUND" = "$(cd "$GITHUB_WORKSPACE" && pwd -P)"
+          test -f "$PLUGIN/.codex-plugin/plugin.json" && test -s "$ARCHIVE"
+          cd "$RUNNER_TEMP"
+          agent-system binding inspect --json |
+            jq -e --arg workspace "$BOUND" '.binding.workspaceDir == $workspace and .preview.manifest.agentId == "setup-codex-fixture"'
+      - name: Try to bind a directory without an agent manifest
+        id: invalid
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        uses: ./setup-codex
+        with:
+          version: 0.164.0
+          agent-system: ${{ steps.setup.outputs.agent-system-artifact-path }}
+          workspace: setup-codex/test
+      - name: Verify setup failed without reporting a binding
+        if: runner.os == 'Linux'
+        env:
+          OUTCOME: ${{ steps.invalid.outcome }}
+          BOUND: ${{ steps.invalid.outputs.workspace }}
+        run: |
+          test "$OUTCOME" = failure
+          test -z "$BOUND"

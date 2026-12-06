@@ -1,0 +1,131 @@
+name: Set up Codex
+description: Install the standalone Codex CLI and optionally bind an Agent System workspace.
+
+inputs:
+  version:
+    description: Codex CLI version or range. Auto reads the caller's manifest or uses latest.
+    default: auto
+  package-json:
+    description: Manifest used for automatic version selection.
+    default: package.json
+  package-field:
+    description: Optional dot-delimited field overriding automatic discovery.
+    default: ''
+  agent-system:
+    description: Exact Agent System version, local tarball or source directory, or github:owner/repo#ref.
+    default: ''
+  workspace:
+    description: Agent workspace to bind when installing Agent System. Set to an empty string for an unbound install.
+    default: ${{ github.workspace }}
+  state-dir:
+    description: Optional absolute directory for isolated Codex state.
+    default: ''
+  needs-secret-service:
+    description: Prepare a disposable Secret Service on Linux.
+    default: 'false'
+  debug:
+    description: Action diagnostics. Auto follows RUNNER_DEBUG=1.
+    default: auto
+
+outputs:
+  version:
+    description: Installed CLI version.
+    value: ${{ steps.install.outputs.version }}
+  executable-path:
+    description: Codex executable added to PATH.
+    value: ${{ steps.install.outputs.executable-path }}
+  state-dir:
+    description: Directory containing the job's setup state.
+    value: ${{ steps.install.outputs.state-dir }}
+  codex-home:
+    description: Isolated Codex configuration and plugin home.
+    value: ${{ steps.install.outputs.codex-home }}
+  workspace:
+    description: Bound agent workspace, empty when unbound.
+    value: ${{ steps.plugin.outputs.workspace }}
+  agent-system-artifact-path:
+    description: Verified Agent System tarball.
+    value: ${{ steps.plugin.outputs.agent-system-artifact-path }}
+  agent-system-plugin-path:
+    description: Installed plugin cache directory.
+    value: ${{ steps.plugin.outputs.agent-system-plugin-path }}
+  agent-system-version:
+    description: Installed Agent System version.
+    value: ${{ steps.plugin.outputs.agent-system-version }}
+  agent-system-source:
+    description: Resolved package, local path, or repository commit.
+    value: ${{ steps.plugin.outputs.agent-system-source }}
+
+runs:
+  using: composite
+  steps:
+    - id: debug
+      name: Resolve debug mode
+      shell: bash
+      env:
+        DEBUG_INPUT: ${{ inputs.debug }}
+      run: |
+        effective_debug="$(bash "$GITHUB_ACTION_PATH/../.lib/resolve-debug.sh" "$DEBUG_INPUT")"
+        echo "enabled=$effective_debug" >> "$GITHUB_OUTPUT"
+        [[ "$effective_debug" != 'true' ]] || echo 'Diagnostics enabled for Codex setup.'
+
+    - name: Set up Node
+      uses: $/setup-node
+      with:
+        working-directory: ${{ github.action_path }}/..
+        debug: ${{ steps.debug.outputs.enabled }}
+
+    - id: install
+      name: Install standalone CLI
+      shell: bash
+      env:
+        VERSION_SPEC: ${{ inputs.version }}
+        PACKAGE_JSON: ${{ inputs.package-json }}
+        PACKAGE_FIELD: ${{ inputs.package-field }}
+        STATE_DIR: ${{ inputs.state-dir }}
+        NEEDS_SECRET_SERVICE: ${{ inputs.needs-secret-service }}
+        AGENT_SYSTEM: ${{ inputs.agent-system }}
+        ACTION_DEBUG: ${{ steps.debug.outputs.enabled }}
+      run: |
+        node "$GITHUB_ACTION_PATH/scripts/install.mjs"
+
+    - id: selection
+      name: Resolve Agent System source
+      if: inputs.agent-system != ''
+      shell: bash
+      env:
+        AGENT_SYSTEM: ${{ inputs.agent-system }}
+        ACTION_DEBUG: ${{ steps.debug.outputs.enabled }}
+      run: |
+        node "$GITHUB_ACTION_PATH/scripts/plugin.mjs" prepare "$AGENT_SYSTEM" "$SETUP_CODEX_STATE_DIR/selection.json"
+
+    - name: Set up the source build toolchain
+      if: steps.selection.outputs.bun-version != ''
+      uses: $/setup-bun
+      with:
+        bun-version: ${{ steps.selection.outputs.bun-version }}
+        debug: ${{ steps.debug.outputs.enabled }}
+
+    - id: plugin
+      name: Install Agent System and bind workspace
+      if: inputs.agent-system != ''
+      shell: bash
+      env:
+        AGENT_SYSTEM: ${{ inputs.agent-system }}
+        AGENT_WORKSPACE: ${{ inputs.workspace }}
+        ACTION_DEBUG: ${{ steps.debug.outputs.enabled }}
+      run: |
+        node "$GITHUB_ACTION_PATH/scripts/plugin.mjs" install "$AGENT_SYSTEM" "$SETUP_CODEX_STATE_DIR/selection.json"
+
+    - name: Clean up prepared source
+      if: always() && steps.selection.outputs.selection-file != ''
+      shell: bash
+      env:
+        AGENT_SYSTEM: ${{ inputs.agent-system }}
+      run: |
+        node "$GITHUB_ACTION_PATH/scripts/plugin.mjs" cleanup "$AGENT_SYSTEM" "$SETUP_CODEX_STATE_DIR/selection.json"
+
+    - name: Start Linux Secret Service
+      if: runner.os == 'Linux' && inputs.needs-secret-service == 'true'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/scripts/secret-service.sh"

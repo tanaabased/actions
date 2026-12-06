@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" role="img" aria-label="Terminal prompt">
+  <circle cx="90" cy="90" r="86" fill="#cff3e7"/>
+  <g fill="none" stroke="#008f64" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="41" y="53" width="98" height="74" rx="11"/>
+    <path d="m62 77 15 13-15 13m28 1h23"/>
+  </g>
+</svg>

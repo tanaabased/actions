@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { report } from './command.mjs';
-import { redact } from './redact.mjs';
+import { report } from '../../../.lib/agent-system/command.mjs';
+import { redact } from '../../../.lib/agent-system/redact.mjs';
 
 export function progress(operation, stage, details = {}) {
   const directory = process.env.SETUP_OPENCLAW_STATE_DIR;
@@ -25,13 +25,6 @@ export function progress(operation, stage, details = {}) {
   } catch {
     report('setup progress unavailable');
   }
-}
-
-export async function stage(name, run) {
-  progress('start', name);
-  const result = await run();
-  progress('complete', name);
-  return result;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

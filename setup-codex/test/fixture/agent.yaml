@@ -1,0 +1,4 @@
+schema-version: 1
+agent:
+  id: setup-codex-fixture
+  name: Setup Codex Fixture

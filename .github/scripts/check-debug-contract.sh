@@ -57,6 +57,7 @@ case "$action_name" in
   publish-npm) failure_step='id: package'; failure_message='npm tarball does not exist' ;;
   publish-clawhub) failure_step='id: inputs'; failure_message='ClawHub tarball does not exist' ;;
   publish-codex-plugin | validate-codex-plugin) failure_step='id: inputs'; failure_message='plugin-directory does not exist' ;;
+  setup-codex) failure_step='id: install'; failure_message='needs-secret-service must be true or false' ;;
   setup-openclaw) failure_step='id: resolve'; failure_message='OpenClaw version resolution failed' ;;
   ssh-test-key) failure_step='id: generate'; failure_message='SSH test-key destination already exists' ;;
   vitepress-build-check) failure_step='name: Validate inputs'; failure_message='build-command must not be empty' ;;
@@ -85,6 +86,7 @@ export PACKAGE_JSON=missing.json PACKAGE_FIELD='' VERSION_SPEC=auto
 if [[ "$action_name" == setup-openclaw ]]; then VERSION_SPEC=invalid; fi
 export COMMENT=fixture DESTINATION="$test_root/existing-key" BUILD_COMMAND=''
 export RUNTIME="${action_name#setup-}" RUNTIME_VERSION='' PROJECT_DIRECTORY="$test_root"
+export NEEDS_SECRET_SERVICE=invalid
 export RETRY=invalid STDIN=false SCENARIOS=fixture CLEANUP_HEADER=''
 export OWNER=fixture SOURCE_COMMIT=fixture SOURCE_REPO=fixture/fixture TAGS=edge WAIT_TIMEOUT=1
 

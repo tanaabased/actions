@@ -138,35 +138,12 @@ if [[ "$needs_ssh_key" == true ]]; then
 fi
 
 if [[ "$needs_secret_service" == true && "$(uname -s)" == Linux ]]; then
-  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$state_dir/secret-service-bus}"
-  [[ "$DBUS_SESSION_BUS_ADDRESS" == unix:path=/* && "$DBUS_SESSION_BUS_ADDRESS" != *$'\n'* && "$DBUS_SESSION_BUS_ADDRESS" != *,* ]] || error 'D-Bus address must name one absolute unix:path socket'
-  socket_path="${DBUS_SESSION_BUS_ADDRESS#unix:path=}"
-  [[ ! -e "$socket_path" && ! -L "$socket_path" ]] || error 'Secret Service socket already exists'
-  run_setup_command sudo apt-get update
-  run_setup_command sudo apt-get install --no-install-recommends --yes dbus-x11 gnome-keyring libsecret-tools
-  secret_home="$state_dir/secret-service-home"
-  mkdir -p "$secret_home"
-  dbus_pid="$(dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS" --print-pid=1)"
-  [[ "$dbus_pid" =~ ^[1-9][0-9]*$ ]] || error 'D-Bus did not report a process ID'
-  fixture_pids+=("$dbus_pid")
-  fixture_starts+=("$(gateway_process_start "$dbus_pid")")
-  HOME="$secret_home" gnome-keyring-daemon --foreground --unlock --components=secrets \
-    > "$state_dir/secret-service.log" 2>&1 <<< 'test-keyring-password' &
-  keyring_pid=$!
-  fixture_pids+=("$keyring_pid")
-  fixture_starts+=("$(gateway_process_start "$keyring_pid")")
-  ready=false
-  for ((attempt=0; attempt<30; attempt++)); do
-    if printf fixture | timeout 3 secret-tool store --label=setup-openclaw fixture setup-openclaw >/dev/null 2>&1; then
-      [[ "$(timeout 3 secret-tool lookup fixture setup-openclaw)" == fixture ]] || error 'Secret Service readback failed'
-      timeout 3 secret-tool clear fixture setup-openclaw
-      ready=true
-      break
-    fi
-    kill -0 "$keyring_pid" 2>/dev/null || error 'Secret Service exited before readiness'
-    sleep 1
-  done
-  [[ "$ready" == true ]] || error 'Secret Service did not become ready'
+  source "$command_dir/../../.lib/secret-service.sh"
+  track_fixture() {
+    fixture_pids+=("$1")
+    fixture_starts+=("$(gateway_process_start "$1")")
+  }
+  start_secret_service "$state_dir"
 fi
 
 onboard_args=(--non-interactive --accept-risk --mode local --workspace "$workspace"
