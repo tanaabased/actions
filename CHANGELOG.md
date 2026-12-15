@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+## v1.3.0 - [December 15, 2026](https://github.com/tanaabased/actions/releases/tag/v1.3.0)
+
 - Added `export-env` to `setup-openclaw`. Set it to `true` for state, config and OAuth paths in later steps, or list variable names one per line. [#84](https://github.com/tanaabased/actions/issues/84)
 
 ## v1.2.0 - [December 15, 2026](https://github.com/tanaabased/actions/releases/tag/v1.2.0)
