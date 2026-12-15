@@ -238,6 +238,7 @@ jobs:
           repository: tanaabased/openclaw-agent-system
           ref: c68b66da803554bf38a6fdbebc1a3daad0713568
           path: agent-system-source
+          fetch-depth: 0
       - name: Preserve source changes
         if: matrix.selection == 'source'
         working-directory: agent-system-source
@@ -354,6 +355,8 @@ jobs:
             test "$SOURCE" = npm:@tanaab/openclaw-agent-system@0.8.0
           else
             test "$SOURCE" = "$AGENT_SYSTEM_REPOSITORY_FIXTURE"
+            [[ "$VERSION" =~ -[0-9]+-g([0-9a-f]+)$ ]]
+            [[ "${SOURCE##*#}" == "${BASH_REMATCH[1]}"* ]]
           fi
       - name: Diagnose failed setup
         if: failure()

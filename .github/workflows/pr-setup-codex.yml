@@ -61,9 +61,14 @@ jobs:
           BOUND: ${{ steps.setup.outputs.workspace }}
           PLUGIN: ${{ steps.setup.outputs.agent-system-plugin-path }}
           ARCHIVE: ${{ steps.setup.outputs.agent-system-artifact-path }}
+          VERSION: ${{ steps.setup.outputs.agent-system-version }}
+          SOURCE: ${{ steps.setup.outputs.agent-system-source }}
         run: |
           test "$BOUND" = "$(cd "$GITHUB_WORKSPACE" && pwd -P)"
           test -f "$PLUGIN/.codex-plugin/plugin.json" && test -s "$ARCHIVE"
+          [[ "$VERSION" =~ -[0-9]+-g([0-9a-f]+)$ ]]
+          [[ "${SOURCE##*#}" == "${BASH_REMATCH[1]}"* ]]
+          test "$(jq -r .version "$PLUGIN/.codex-plugin/plugin.json")" = "$VERSION"
           cd "$RUNNER_TEMP"
           agent-system binding inspect --json |
             jq -e --arg workspace "$BOUND" '.binding.workspaceDir == $workspace and .preview.manifest.agentId == "setup-codex-fixture"'

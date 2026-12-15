@@ -3,6 +3,9 @@ import { resolve } from 'node:path';
 
 import { resolveRuntime } from '../resolve-runtime.mjs';
 
+const publishedName = '@tanaab/openclaw-agent-system';
+export const packageNames = [publishedName, '@tanaab/agent-system'];
+
 export const exactVersion =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
@@ -16,7 +19,8 @@ export function selectAgentSystem(
     return {
       mode: 'published',
       version: selector,
-      source: `npm:@tanaab/openclaw-agent-system@${selector}`,
+      name: publishedName,
+      source: `npm:${publishedName}@${selector}`,
     };
   const repository = /^github:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([^\s~^:?*[\\]+)$/.exec(selector);
   if (repository) {
@@ -37,23 +41,15 @@ export function selectAgentSystem(
     throw new Error('resolved Agent System path must be a single-line value');
   if (statSync(path).isDirectory()) {
     const manifest = JSON.parse(readFileSync(resolve(path, 'package.json'), 'utf8'));
-    if (
-      manifest.name !== '@tanaab/openclaw-agent-system' ||
-      !exactVersion.test(manifest.version || '')
-    ) {
-      throw new Error('source must contain an exact-version @tanaab/openclaw-agent-system package');
-    }
-    if (
-      !existsSync(resolve(path, 'bun.lock')) ||
-      !manifest.scripts?.build ||
-      !manifest.scripts?.['plugin:check']
-    ) {
-      throw new Error('source requires bun.lock, build, and plugin:check');
-    }
+    if (!packageNames.includes(manifest.name))
+      throw new Error(`source package must be ${packageNames.join(' or ')}`);
+    if (typeof manifest.scripts?.build !== 'string' || !manifest.scripts.build.trim())
+      throw new Error('source requires scripts.build');
     return {
       mode: 'source',
       path,
       source: path,
+      name: manifest.name,
       version: manifest.version,
       bunVersion: resolveRuntime('bun', 'auto', path).version,
     };
