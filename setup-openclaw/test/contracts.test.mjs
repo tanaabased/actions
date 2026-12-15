@@ -165,12 +165,13 @@ test('selectors distinguish exact versions, explicit paths and repository refs w
       JSON.stringify({
         name: '@tanaab/openclaw-agent-system',
         version: '0.6.0',
-        packageManager: 'bun@1.4.2',
-        scripts: { build: 'build', 'plugin:check': 'check' },
+        packageManager: 'bun@1.4.2+sha512.example',
+        scripts: { build: 'build' },
       }),
     );
-    writeFileSync(join(directory, 'bun.lock'), '');
     assert.equal(selectAgentSystem('.', directory).bunVersion, '1.4.2');
+    writeFileSync(join(directory, '.bun-version'), '1.4.x');
+    assert.equal(selectAgentSystem('.', directory).bunVersion, '1.4.x');
   }));
 
 test('run mode provides helpers, executes multiline commands, preserves failure, and removes its script', () =>
@@ -398,21 +399,27 @@ test('diagnostics read missing setup without creating directories and preserve f
     assert.equal(existsSync(env.CALLS), false);
   }));
 
-test('repository resolution survives dependency failure and selection cleanup', () =>
+test('repository Bun selection preserves source failures and cleanup', () =>
   fixture((directory) => {
     const env = environment(directory);
     mkdirSync(join(directory, 'bin'));
+    writeFileSync(join(directory, '.bun-version'), '1.3.14');
     const sourceManifest = {
       name: '@tanaab/openclaw-agent-system',
       version: '9.8.7',
-      packageManager: 'bun@1.4.2+sha512.example',
-      scripts: { build: 'build', 'plugin:check': 'check' },
+      scripts: { build: 'build' },
     };
     writeFileSync(
       join(directory, 'bin/git'),
       `#!/usr/bin/env node
 const fs=require('node:fs'),path=require('node:path'),args=process.argv.slice(2);
-if(args.includes('checkout')) {fs.writeFileSync(path.join(args[1],'package.json'),${JSON.stringify(JSON.stringify(sourceManifest))});fs.writeFileSync(path.join(args[1],'bun.lock'),'');}
+if (args.includes('checkout')) {
+  fs.mkdirSync(path.join(args[1], '.git'));
+  fs.writeFileSync(path.join(args[1], 'package.json'), ${JSON.stringify(JSON.stringify(sourceManifest))});
+  fs.writeFileSync(path.join(args[1], 'bun.lock'), '');
+  fs.writeFileSync(path.join(args[1], '.bun-version'), '1.4.2');
+}
+if(args.includes('describe')) console.log('v9.8.7-3-gabcd');
 if(args.includes('rev-parse')) console.log('abcdefabcdefabcdefabcdefabcdefabcdefabcd');
 `,
       { mode: 0o755 },
@@ -420,8 +427,12 @@ if(args.includes('rev-parse')) console.log('abcdefabcdefabcdefabcdefabcdefabcdef
     writeFileSync(
       join(directory, 'bin/bun'),
       `#!/usr/bin/env node
-if(process.argv.includes('--version')) console.log('1.4.2');
-else { console.error('token=dependency-sentinel');process.exit(29); }
+const args = process.argv.slice(2).join(' ');
+if (args === '--version') console.log('1.4.3');
+else if (args === process.env.FAIL_COMMAND) {
+  console.error('token=dependency-sentinel');
+  process.exit(29);
+}
 `,
       { mode: 0o755 },
     );
@@ -437,21 +448,32 @@ else { console.error('token=dependency-sentinel');process.exit(29); }
         [join(root, 'scripts/agent-system.mjs'), ...args, selector, selection],
         { env, encoding: 'utf8' },
       );
-    assert.equal(helper('prepare').status, 0);
-    assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^bun-version=1\.4\.2$/m);
-    const failed = helper('install');
-    assert.equal(failed.status, 29, failed.stderr);
-    assert.match(failed.stderr, /npm unavailable/);
-    assert.ok(!failed.stderr.includes('dependency-sentinel'));
-    assert.equal(helper('cleanup').status, 0);
-    const saved = JSON.parse(
-      readFileSync(join(env.SETUP_OPENCLAW_STATE_DIR, 'setup-progress.json')),
-    );
-    assert.equal(saved.requested, selector);
-    assert.equal(saved.resolved, 'github:example/plugin#abcdefabcdefabcdefabcdefabcdefabcdefabcd');
-    assert.equal(saved.completed, 'source-resolution');
-    assert.equal(saved.current, 'dependencies');
-    assert.equal(existsSync(selection), false);
+    for (const [command, stage, completed] of [
+      ['install --frozen-lockfile --ignore-scripts', 'dependencies', 'source-resolution'],
+      ['run build', 'build', 'dependencies'],
+    ]) {
+      env.FAIL_COMMAND = command;
+      const prepared = helper('prepare');
+      assert.equal(prepared.status, 0, prepared.stderr);
+      assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^bun-version=1\.4\.2$/m);
+      assert.equal(JSON.parse(readFileSync(selection)).version, '9.8.7-3-gabcd');
+      const failed = helper('install');
+      assert.equal(failed.status, 29, failed.stderr);
+      assert.match(failed.stderr, /npm unavailable/);
+      assert.ok(!failed.stderr.includes('dependency-sentinel'));
+      assert.equal(helper('cleanup').status, 0);
+      const saved = JSON.parse(
+        readFileSync(join(env.SETUP_OPENCLAW_STATE_DIR, 'setup-progress.json')),
+      );
+      assert.equal(saved.requested, selector);
+      assert.equal(
+        saved.resolved,
+        'github:example/plugin#abcdefabcdefabcdefabcdefabcdefabcdefabcd',
+      );
+      assert.equal(saved.completed, completed);
+      assert.equal(saved.current, stage);
+      assert.equal(existsSync(selection), false);
+    }
   }));
 test('action defaults report normal paths without creating or exporting OpenClaw state', () =>
   fixture((directory) => {

@@ -45,11 +45,23 @@ Setup and binding require no model login or GitHub secret. Public package and so
 | `version`              | `auto`                              | Exact CLI version or npm range. Auto reads `@openai/codex` from devDependencies or dependencies, falling back to latest.                                                                                  |
 | `package-json`         | `package.json`                      | Manifest for automatic discovery, absolute or relative to the checkout.                                                                                                                                   |
 | `package-field`        | —                                   | Dot-delimited manifest field overriding automatic discovery.                                                                                                                                              |
-| `agent-system`         | —                                   | Exact published version, local npm tarball, local source directory, or `github:owner/repo#ref`. Source builds use the package's pinned Bun.                                                               |
+| `agent-system`         | —                                   | Exact published version, local npm tarball, local source directory, or `github:owner/repo#ref`.                                                                                                           |
 | `workspace`            | `github.workspace`                  | Directory to bind when installing Agent System, absolute or relative to the checkout. Pass `''` to install without binding. Binding requires an Agent System build that provides the standalone launcher. |
 | `state-dir`            | Fresh directory under `RUNNER_TEMP` | Absolute directory for this setup's tools, plugin, marketplace and Codex home.                                                                                                                            |
 | `needs-secret-service` | `false`                             | On Linux, start a disposable keyring for credential-storage tests. Requires sudo.                                                                                                                         |
 | `debug`                | `auto`                              | Enable verbose setup commands with `true`, silence them with `false`, or follow `RUNNER_DEBUG=1`.                                                                                                         |
+
+Source builds require `@tanaab/openclaw-agent-system` or `@tanaab/agent-system`
+with `scripts.build` in `package.json`. Setup reads Bun settings from your selected
+Agent System checkout. `.bun-version` works without `packageManager`.
+Setup installs dependencies with lifecycle scripts disabled, freezes existing Bun
+lockfiles, then runs `bun run build`. Setup skips `plugin:check`.
+
+Git checkouts use matching release tags or commit descriptions such as
+`0.10.0-3-gabcd`. Without reachable release tags, setup uses
+`0.0.0-unreleased.g<short-sha>`. For local checkouts, use `fetch-depth: 0`
+to include tag history. Sources without Git metadata need exact versions
+in `package.json`. Setup stamps only temporary build copies.
 
 ## Outputs
 

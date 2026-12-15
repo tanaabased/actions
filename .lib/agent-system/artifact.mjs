@@ -1,9 +1,19 @@
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { packFilename, parsePackResult } from '../pack-result.cjs';
 import { command as runCommand, report } from './command.mjs';
-import { exactVersion, selectAgentSystem } from './selector.mjs';
+import { exactVersion, packageNames, selectAgentSystem } from './selector.mjs';
+import { sourceVersion, stampManifests } from './source-version.mjs';
+
 export async function runArtifactTask({ verbose, progress = () => {}, installPlugin }) {
   const [operation, selector, selectionFile] = process.argv.slice(2);
   async function stage(name, run) {
@@ -34,7 +44,7 @@ export async function runArtifactTask({ verbose, progress = () => {}, installPlu
         checkout,
         'fetch',
         '--quiet',
-        '--depth=1',
+        '--tags',
         `https://github.com/${selection.repository}.git`,
         selection.ref,
       ]);
@@ -45,6 +55,7 @@ export async function runArtifactTask({ verbose, progress = () => {}, installPlu
       report(`Agent System resolved: ${provenance}`);
       selection = { ...selectAgentSystem(checkout), source: provenance, checkout };
     }
+    if (selection.mode === 'source') selection.version = await sourceVersion(selection, command);
     selection.selector = selector;
     progress('complete', 'source-resolution', {
       requested: selector,
@@ -78,15 +89,9 @@ export async function runArtifactTask({ verbose, progress = () => {}, installPlu
     let artifact = selection.path;
     if (selection.mode !== 'tarball') {
       artifactDirectory = mkdtempSync(join(process.env.RUNNER_TEMP, 'openclaw-artifact.'));
-      let packageSource = `@tanaab/openclaw-agent-system@${selection.version}`;
+      let packageSource = `${selection.name}@${selection.version}`;
       let cwd;
       if (selection.mode === 'source') {
-        const bunVersion = await command('bun', ['--version'], { capture: true });
-        report(`source Bun: ${bunVersion}`);
-        if (bunVersion !== selection.bunVersion)
-          throw new Error(
-            `source requires Bun ${selection.bunVersion}; use setup-bun with that version before invoking the helper`,
-          );
         cwd = mkdtempSync(join(process.env.RUNNER_TEMP, 'openclaw-build.'));
         temporary.push(cwd);
         cpSync(selection.path, cwd, {
@@ -94,15 +99,14 @@ export async function runArtifactTask({ verbose, progress = () => {}, installPlu
           verbatimSymlinks: true,
           filter: (path) => !['.git', 'node_modules', 'dist'].includes(basename(path)),
         });
-        await stage('dependencies', () =>
-          command(
-            'bun',
-            ['install', '--frozen-lockfile', '--ignore-scripts', ...(verbose ? ['--verbose'] : [])],
-            { cwd },
-          ),
-        );
+        const installArgs = ['install'];
+        if (existsSync(join(cwd, 'bun.lock')) || existsSync(join(cwd, 'bun.lockb')))
+          installArgs.push('--frozen-lockfile');
+        installArgs.push('--ignore-scripts');
+        if (verbose) installArgs.push('--verbose');
+        await stage('dependencies', () => command('bun', installArgs, { cwd }));
+        stampManifests(cwd, selection.version);
         await stage('build', () => command('bun', ['run', 'build'], { cwd }));
-        await stage('plugin-check', () => command('bun', ['run', 'plugin:check'], { cwd }));
         packageSource = '.';
       }
       artifact = await stage('pack', async () => {
@@ -128,7 +132,8 @@ export async function runArtifactTask({ verbose, progress = () => {}, installPlu
       await command('tar', ['-xOf', artifact, 'package/package.json'], { capture: true }),
     );
     if (
-      manifest.name !== '@tanaab/openclaw-agent-system' ||
+      !packageNames.includes(manifest.name) ||
+      (selection.name && selection.name !== manifest.name) ||
       !exactVersion.test(manifest.version || '') ||
       (selection.version && selection.version !== manifest.version)
     )

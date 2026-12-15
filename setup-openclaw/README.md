@@ -113,10 +113,19 @@ satisfy the resolved OpenClaw package's requirement.
 | `.`, `./checkout`, `/absolute/checkout`, `file:checkout`  | Existing source directory, staged without changing the checkout.                            |
 | `github:tanaabased/openclaw-agent-system#<ref>`           | Repository source; the ref resolves to a recorded commit.                                   |
 
-For source installs, the package must be `@tanaab/openclaw-agent-system` with
-an exact version, an exact `bun@` pin in `packageManager`, a `bun.lock`, and
-`build` and `plugin:check` scripts. The action installs the required Bun version.
-When invoking `openclaw-setup` directly for a source install, put that Bun version on `PATH` first.
+Source builds require `@tanaab/openclaw-agent-system` or `@tanaab/agent-system`
+with `scripts.build` in `package.json`. Setup reads Bun settings from your selected
+Agent System checkout. `.bun-version` works without `packageManager`.
+Setup installs dependencies with lifecycle scripts disabled, freezes existing Bun
+lockfiles, then runs `bun run build`. Setup skips `plugin:check`.
+
+Git checkouts use matching release tags or commit descriptions such as
+`0.10.0-3-gabcd`. Without reachable release tags, setup uses
+`0.0.0-unreleased.g<short-sha>`. For local checkouts, use `fetch-depth: 0`
+to include tag history. Sources without Git metadata need exact versions
+in `package.json`. Setup stamps only temporary build copies.
+
+When invoking `openclaw-setup` directly for source installs, put Bun on `PATH` first.
 
 Installation authorizes the plugin’s capabilities and conversation hooks.
 
