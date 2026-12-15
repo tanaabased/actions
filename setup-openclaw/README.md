@@ -164,20 +164,20 @@ Successful helpers export their results through `GITHUB_ENV` for later steps.
 
 | Variable                     | Value                                             |
 | ---------------------------- | ------------------------------------------------- |
-| `OPENCLAW_PROFILE`           | Explicit profile only.                            |
-| `OPENCLAW_WORKSPACE`         | Agent workspace.                                  |
-| `SETUP_OPENCLAW_STATE_DIR`   | Helper state directory.                           |
-| `OPENCLAW_STATE_DIR`         | State directory with a profile or when requested. |
-| `OPENCLAW_CONFIG_PATH`       | Config path with a profile or when requested.     |
-| `OPENCLAW_OAUTH_DIR`         | OAuth directory when requested.                   |
-| `AGENT_SYSTEM_VERSION`       | Installed Agent System version.                   |
-| `AGENT_SYSTEM_SOURCE`        | Resolved Agent System provenance.                 |
 | `AGENT_SYSTEM_ARTIFACT_PATH` | Agent System npm tarball.                         |
 | `AGENT_SYSTEM_PLUGIN_PATH`   | Loaded plugin directory.                          |
+| `AGENT_SYSTEM_SOURCE`        | Resolved Agent System provenance.                 |
+| `AGENT_SYSTEM_VERSION`       | Installed Agent System version.                   |
+| `DBUS_SESSION_BUS_ADDRESS`   | Selected Linux D-Bus address.                     |
+| `OPENCLAW_CONFIG_PATH`       | Config path with a profile or when requested.     |
+| `OPENCLAW_OAUTH_DIR`         | OAuth directory when requested.                   |
+| `OPENCLAW_PROFILE`           | Explicit profile only.                            |
+| `OPENCLAW_STATE_DIR`         | State directory with a profile or when requested. |
+| `OPENCLAW_WORKSPACE`         | Agent workspace.                                  |
+| `SECRET_SERVICE_HOME`        | Isolated Linux Secret Service home.               |
+| `SETUP_OPENCLAW_STATE_DIR`   | Helper state directory.                           |
 | `SSH_PRIVATE_KEY_PATH`       | SSH private-key path.                             |
 | `SSH_PUBLIC_KEY_PATH`        | SSH public-key path.                              |
-| `DBUS_SESSION_BUS_ADDRESS`   | Selected Linux D-Bus address.                     |
-| `SECRET_SERVICE_HOME`        | Isolated Linux Secret Service home.               |
 
 A helper cannot update its parent shell's environment. After overriding a profile
 or state directory, pass that context to subsequent commands in the same shell.
