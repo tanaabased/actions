@@ -81,12 +81,6 @@ export async function runArtifactTask({ verbose, progress = () => {}, installPlu
       let packageSource = `@tanaab/openclaw-agent-system@${selection.version}`;
       let cwd;
       if (selection.mode === 'source') {
-        const bunVersion = await command('bun', ['--version'], { capture: true });
-        report(`source Bun: ${bunVersion}`);
-        if (bunVersion !== selection.bunVersion)
-          throw new Error(
-            `source requires Bun ${selection.bunVersion}; use setup-bun with that version before invoking the helper`,
-          );
         cwd = mkdtempSync(join(process.env.RUNNER_TEMP, 'openclaw-build.'));
         temporary.push(cwd);
         cpSync(selection.path, cwd, {

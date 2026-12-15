@@ -2,6 +2,7 @@
 
 - Added `test-discovery` to return selected files when `ci:discovery-done` is added or a commit is pushed while it remains on the PR. Inspect candidate tests and labels across workflows that subscribe to `pull_request.labeled` through `@tanaab/actions/test-discovery`.
 - Added `setup-codex` to install standalone Codex and optionally bind an Agent System workspace in CI.
+- Fixed `setup-openclaw` and `setup-codex` to read Bun from Agent System’s `.bun-version` without requiring `packageManager`. [#82](https://github.com/tanaabased/actions/issues/82)
 
 ## v1.1.0 - [November 20, 2026](https://github.com/tanaabased/actions/releases/tag/v1.1.0)
 

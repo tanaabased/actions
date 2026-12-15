@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { withoutBuildMetadata } from '../resolve-runtime.mjs';
+import { resolveRuntime } from '../resolve-runtime.mjs';
 
 export const exactVersion =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -43,24 +43,19 @@ export function selectAgentSystem(
     ) {
       throw new Error('source must contain an exact-version @tanaab/openclaw-agent-system package');
     }
-    const bunVersion = manifest.packageManager?.replace(/^bun@/, '');
     if (
-      !manifest.packageManager?.startsWith('bun@') ||
-      !exactVersion.test(bunVersion || '') ||
       !existsSync(resolve(path, 'bun.lock')) ||
       !manifest.scripts?.build ||
       !manifest.scripts?.['plugin:check']
     ) {
-      throw new Error(
-        'source requires exact bun@ packageManager, bun.lock, build, and plugin:check',
-      );
+      throw new Error('source requires bun.lock, build, and plugin:check');
     }
     return {
       mode: 'source',
       path,
       source: path,
       version: manifest.version,
-      bunVersion: withoutBuildMetadata(bunVersion),
+      bunVersion: resolveRuntime('bun', 'auto', path).version,
     };
   }
   if (!statSync(path).isFile() || !path.endsWith('.tgz'))
