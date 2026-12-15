@@ -19,6 +19,9 @@ inputs:
     required: false
     default: ''
 
+  export-env:
+    description: Export OpenClaw paths for later steps (true, false or one variable name per line).
+    default: 'false'
   run:
     description: Caller-owned multiline Bash commands; mutually exclusive with setup inputs.
     default: ''
@@ -108,6 +111,7 @@ runs:
       name: Validate setup and run modes
       shell: bash
       env:
+        EXPORT_ENV_INPUT: ${{ inputs.export-env }}
         SETUP_RUN: ${{ inputs.run }}
         SETUP_PROFILE: ${{ inputs.profile }}
         SETUP_WORKSPACE: ${{ inputs.workspace }}
@@ -219,6 +223,7 @@ runs:
 
         echo "$install_root/node_modules/.bin" >> "$GITHUB_PATH"
         echo "$helper_path" >> "$GITHUB_PATH"
+        echo "install-root=$install_root" >> "$GITHUB_OUTPUT"
         echo "executable-path=$executable_path" >> "$GITHUB_OUTPUT"
         echo "helper-path=$helper_path" >> "$GITHUB_OUTPUT"
         echo "Installed OpenClaw $OPENCLAW_VERSION"
@@ -227,6 +232,8 @@ runs:
       name: Establish helper context
       shell: bash
       env:
+        INSTALL_ROOT: ${{ steps.install.outputs.install-root }}
+        EXPORT_NAMES: ${{ steps.inputs.outputs.export-env }}
         PROFILE_INPUT: ${{ inputs.profile }}
         WORKSPACE_INPUT: ${{ inputs.workspace }}
         STATE_INPUT: ${{ inputs.state-dir }}
@@ -244,7 +251,12 @@ runs:
         fi
         config_path="$openclaw_state/openclaw.json"
         {
-          if [[ -n "$profile" ]]; then
+          if [[ -n "${SETUP_OPENCLAW_EXPORT_ENV:-}" ]]; then echo "SETUP_OPENCLAW_EXPORT_ENV="; fi
+          if [[ -n "${EXPORT_NAMES:-}" ]]; then
+            config_path="$(node "$GITHUB_ACTION_PATH/scripts/export-env.mjs" "$openclaw_state" "$config_path")"
+            echo "SETUP_OPENCLAW_EXPORT_ENV=true"
+            if [[ -n "$profile" || -n "${OPENCLAW_PROFILE:-}" ]]; then echo "OPENCLAW_PROFILE=$profile"; fi
+          elif [[ -n "$profile" ]]; then
             echo "OPENCLAW_PROFILE=$profile"
             echo "OPENCLAW_STATE_DIR=$openclaw_state"
             echo "OPENCLAW_CONFIG_PATH=$config_path"

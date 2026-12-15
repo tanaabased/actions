@@ -79,6 +79,7 @@ Caller commands and source build scripts run with the job's permissions and cred
 | `version`              | `auto`                               | OpenClaw version or npm semver range; resolves to one exact published version. Use `auto` for [manifest discovery](#version). |
 | `package-json`         | `package.json`                       | Workspace-relative or absolute manifest used by `version: auto`.                                                              |
 | `package-field`        | —                                    | Dot-delimited manifest field overriding automatic discovery.                                                                  |
+| `export-env`           | `false`                              | Set to `true` for all three paths below or list variable names one per line. Works in install-only mode.                      |
 | `run`                  | —                                    | Bash commands to execute after installation; selects run mode.                                                                |
 | `profile`              | —                                    | Optional non-default profile for isolation.                                                                                   |
 | `workspace`            | OpenClaw workspace                   | Absolute, non-root agent workspace. With explicit `profile`, defaults below `state-dir`.                                      |
@@ -157,23 +158,26 @@ Agent System and fixture outputs are populated when their setup is requested.
 ### Environment for later steps
 
 The action establishes context and fixture addresses before caller commands run.
+With `export-env`, the installed OpenClaw SDK fills missing or empty paths and preserves nonempty overrides. If the SDK lacks a requested resolver, select a compatible OpenClaw version or supply that path.
+
 Successful helpers export their results through `GITHUB_ENV` for later steps.
 
-| Variable                     | Value                                                      |
-| ---------------------------- | ---------------------------------------------------------- |
-| `OPENCLAW_PROFILE`           | Explicit profile only.                                     |
-| `OPENCLAW_WORKSPACE`         | Agent workspace.                                           |
-| `SETUP_OPENCLAW_STATE_DIR`   | Helper state directory.                                    |
-| `OPENCLAW_STATE_DIR`         | OpenClaw state beneath `state-dir`; explicit profile only. |
-| `OPENCLAW_CONFIG_PATH`       | OpenClaw configuration override; explicit profile only.    |
-| `AGENT_SYSTEM_VERSION`       | Installed Agent System version.                            |
-| `AGENT_SYSTEM_SOURCE`        | Resolved Agent System provenance.                          |
-| `AGENT_SYSTEM_ARTIFACT_PATH` | Agent System npm tarball.                                  |
-| `AGENT_SYSTEM_PLUGIN_PATH`   | Loaded plugin directory.                                   |
-| `SSH_PRIVATE_KEY_PATH`       | SSH private-key path.                                      |
-| `SSH_PUBLIC_KEY_PATH`        | SSH public-key path.                                       |
-| `DBUS_SESSION_BUS_ADDRESS`   | Selected Linux D-Bus address.                              |
-| `SECRET_SERVICE_HOME`        | Isolated Linux Secret Service home.                        |
+| Variable                     | Value                                             |
+| ---------------------------- | ------------------------------------------------- |
+| `AGENT_SYSTEM_ARTIFACT_PATH` | Agent System npm tarball.                         |
+| `AGENT_SYSTEM_PLUGIN_PATH`   | Loaded plugin directory.                          |
+| `AGENT_SYSTEM_SOURCE`        | Resolved Agent System provenance.                 |
+| `AGENT_SYSTEM_VERSION`       | Installed Agent System version.                   |
+| `DBUS_SESSION_BUS_ADDRESS`   | Selected Linux D-Bus address.                     |
+| `OPENCLAW_CONFIG_PATH`       | Config path with a profile or when requested.     |
+| `OPENCLAW_OAUTH_DIR`         | OAuth directory when requested.                   |
+| `OPENCLAW_PROFILE`           | Explicit profile only.                            |
+| `OPENCLAW_STATE_DIR`         | State directory with a profile or when requested. |
+| `OPENCLAW_WORKSPACE`         | Agent workspace.                                  |
+| `SECRET_SERVICE_HOME`        | Isolated Linux Secret Service home.               |
+| `SETUP_OPENCLAW_STATE_DIR`   | Helper state directory.                           |
+| `SSH_PRIVATE_KEY_PATH`       | SSH private-key path.                             |
+| `SSH_PUBLIC_KEY_PATH`        | SSH public-key path.                              |
 
 A helper cannot update its parent shell's environment. After overriding a profile
 or state directory, pass that context to subsequent commands in the same shell.

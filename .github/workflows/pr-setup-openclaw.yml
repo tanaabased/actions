@@ -159,6 +159,7 @@ jobs:
           - conflict
           - missing-field
           - debug
+          - export-env
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -167,6 +168,7 @@ jobs:
         continue-on-error: true
         uses: ./setup-openclaw
         with:
+          export-env: ${{ matrix.case == 'export-env' && 'OPENCLAW_UNKNOWN' || 'false' }}
           debug: ${{ matrix.case == 'debug' && 'verbose' || 'false' }}
           version: ${{ matrix.case == 'dist-tag' && 'next' || 'auto' }}
           package-json: ${{ matrix.case == 'conflict' && 'setup-openclaw/test/fixture/conflict-package.json' || 'setup-openclaw/test/fixture/package.json' }}
@@ -175,6 +177,53 @@ jobs:
         env:
           INVALID_OUTCOME: ${{ steps.invalid.outcome }}
         run: test "$INVALID_OUTCOME" = failure
+
+  exports:
+    name: exports / ${{ matrix.os }} / ${{ matrix.case }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+        case: [full, selective, profile]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./setup-openclaw
+        id: setup
+        env:
+          OPENCLAW_STATE_DIR: ${{ matrix.case == 'selective' && format('{0}/custom', runner.temp) || '' }}
+          OPENCLAW_CONFIG_PATH: ${{ matrix.case == 'selective' && format('{0}/custom.json', runner.temp) || '' }}
+        with:
+          version: 2026.12.9
+          profile: ${{ matrix.case == 'profile' && 'ci' || '' }}
+          export-env: |
+            ${{ matrix.case == 'selective' && 'OPENCLAW_CONFIG_PATH' || 'true' }}
+            ${{ matrix.case == 'selective' && 'OPENCLAW_OAUTH_DIR' || '' }}
+      - name: Verify paths in a subsequent step
+        env:
+          CASE: ${{ matrix.case }}
+          MODE: ${{ steps.setup.outputs.mode }}
+        run: |
+          set -euo pipefail
+          if [[ "$CASE" == profile ]]; then
+            test "$MODE" = setup
+            test "$OPENCLAW_PROFILE" = ci
+            test "$OPENCLAW_STATE_DIR" = "$SETUP_OPENCLAW_STATE_DIR/openclaw"
+            test -f "$OPENCLAW_CONFIG_PATH"
+          else
+            test "$MODE" = install
+            test -z "${OPENCLAW_PROFILE+x}"
+            test ! -e "$HOME/.openclaw"
+            if [[ "$CASE" == selective ]]; then
+              test "$OPENCLAW_CONFIG_PATH" = "$RUNNER_TEMP/custom.json"
+              test "$OPENCLAW_OAUTH_DIR" = "$RUNNER_TEMP/custom/credentials"
+              test -z "${OPENCLAW_STATE_DIR+x}"
+              exit 0
+            fi
+            test "$OPENCLAW_STATE_DIR" = "$HOME/.openclaw"
+          fi
+          test "$OPENCLAW_CONFIG_PATH" = "$OPENCLAW_STATE_DIR/openclaw.json"
+          test "$OPENCLAW_OAUTH_DIR" = "$OPENCLAW_STATE_DIR/credentials"
 
   run-mode:
     name: run / ${{ matrix.os }}

@@ -192,6 +192,25 @@ test('run mode provides helpers, executes multiline commands, preserves failure,
     );
   }));
 
+test('profile setup onboards and exports the caller paths when exports are enabled', () =>
+  fixture((directory) => {
+    const env = environment(directory);
+    mockOpenclaw(directory, env);
+    env.SETUP_OPENCLAW_EXPORT_ENV = 'true';
+    env.OPENCLAW_STATE_DIR = join(directory, 'custom');
+    env.OPENCLAW_CONFIG_PATH = join(directory, 'custom.json');
+    const result = spawnSync('bash', [join(root, 'scripts/openclaw-setup')], {
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(existsSync(env.OPENCLAW_CONFIG_PATH));
+    const lines = readFileSync(env.GITHUB_ENV, 'utf8').split('\n');
+    for (const name of ['OPENCLAW_STATE_DIR', 'OPENCLAW_CONFIG_PATH']) {
+      assert.ok(lines.includes(`${name}=${env[name]}`));
+    }
+  }));
+
 test('workspace-only setup on the system Bash onboards the selected workspace', () =>
   fixture((directory) => {
     const env = environment(directory);

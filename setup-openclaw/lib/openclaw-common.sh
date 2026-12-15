@@ -94,6 +94,10 @@ configure_context() {
     openclaw_state_dir="${OPENCLAW_HOME:-$HOME}/.openclaw"
   fi
   openclaw_config_path="$openclaw_state_dir/openclaw.json"
+  if [[ "${SETUP_OPENCLAW_EXPORT_ENV:-}" == true && "$profile" == "${OPENCLAW_PROFILE:-}" ]]; then
+    openclaw_state_dir="${OPENCLAW_STATE_DIR:-$openclaw_state_dir}"
+    openclaw_config_path="${OPENCLAW_CONFIG_PATH:-$openclaw_state_dir/openclaw.json}"
+  fi
   gateway_state_dir="$state_dir/gateway"
   gateway_log_path="$gateway_state_dir/gateway.log"
   context_path="$state_dir/context"
@@ -179,7 +183,8 @@ configure_openclaw_environment() {
   if [[ -n "$profile" ]]; then
     export OPENCLAW_PROFILE="$profile" OPENCLAW_CONFIG_PATH="$openclaw_config_path" OPENCLAW_STATE_DIR="$openclaw_state_dir"
   else
-    unset OPENCLAW_PROFILE OPENCLAW_CONFIG_PATH OPENCLAW_STATE_DIR
+    unset OPENCLAW_PROFILE
+    if [[ "${SETUP_OPENCLAW_EXPORT_ENV:-}" != true ]]; then unset OPENCLAW_CONFIG_PATH OPENCLAW_STATE_DIR; fi
   fi
 }
 
