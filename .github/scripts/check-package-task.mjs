@@ -35,6 +35,7 @@ const expected = [
   '.lib/agent-system/command.mjs',
   '.lib/agent-system/redact.mjs',
   '.lib/agent-system/selector.mjs',
+  '.lib/agent-system/source-version.mjs',
   '.lib/secret-service.sh',
   '.lib/pack-result.cjs',
   '.lib/resolve-debug.sh',
