@@ -10,7 +10,13 @@ export async function sourceVersion({ path, version }, command) {
     throw new Error('source without Git metadata requires exact package.json version');
   }
   const git = (...args) => command('git', ['-C', path, ...args], { capture: true });
-  const description = await git('describe', '--tags', '--always', '--abbrev=1', '--match=v[0-9].*');
+  const description = await git(
+    'describe',
+    '--tags',
+    '--always',
+    '--abbrev=1',
+    '--match=v[0-9]*.[0-9]*.[0-9]*',
+  );
   const described = description.replace(/^v/, '');
   if (exactVersion.test(described)) return described;
 

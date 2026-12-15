@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, matchesGlob } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -40,12 +40,18 @@ test('source versions use Git descriptions or commit identity, not stale package
   assert.equal(await sourceVersion(source), '1.2.3');
   await assert.rejects(sourceVersion({ path }), /package.json/);
   mkdirSync(join(path, '.git'));
-  for (const [description, expected] of [
-    ['v2.3.4', '2.3.4'],
-    ['v2.3.4-1-gabcd', '2.3.4-1-gabcd'],
-    ['0123', '0.0.0-unreleased.g0123456'],
+  for (const [tag, suffix, expected] of [
+    ['v2.3.4', '', '2.3.4'],
+    ['v2.3.4', '-1-gabcd', '2.3.4-1-gabcd'],
+    ['v10.0.0', '', '10.0.0'],
+    ['v10.0.0', '-1-gabcd', '10.0.0-1-gabcd'],
+    [null, '', '0.0.0-unreleased.g0123456'],
   ]) {
-    const git = async (_, args) => (args.includes('describe') ? description : '0123456');
+    const git = async (_, args) => {
+      if (args.includes('rev-parse')) return '0123456';
+      const pattern = args.find((arg) => arg.startsWith('--match=')).slice('--match='.length);
+      return tag && matchesGlob(tag, pattern) ? tag + suffix : '0123';
+    };
     assert.equal(await sourceVersion(source, git), expected);
   }
 });
