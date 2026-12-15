@@ -465,7 +465,10 @@ else if (args === process.env.FAIL_COMMAND) {
         readFileSync(join(env.SETUP_OPENCLAW_STATE_DIR, 'setup-progress.json')),
       );
       assert.equal(saved.requested, selector);
-      assert.equal(saved.resolved, 'github:example/plugin#abcdefabcdefabcdefabcdefabcdefabcdefabcd');
+      assert.equal(
+        saved.resolved,
+        'github:example/plugin#abcdefabcdefabcdefabcdefabcdefabcdefabcd',
+      );
       assert.equal(saved.completed, completed);
       assert.equal(saved.current, stage);
       assert.equal(existsSync(selection), false);
