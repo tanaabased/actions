@@ -47,7 +47,7 @@ runs:
       uses: $/setup-node
       with:
         node-version: '24'
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
     - id: discover
       name: Discover tests
       shell: bash

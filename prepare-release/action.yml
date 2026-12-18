@@ -76,7 +76,7 @@ runs:
       with:
         bun-version: ${{ inputs.bun-version }}
         working-directory: ${{ inputs.root }}
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
 
     - id: prepare-release
       if: inputs.version != 'dev'

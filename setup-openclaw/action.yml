@@ -177,7 +177,7 @@ runs:
     - name: Set up compatible Node.js
       uses: $/setup-node
       with:
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
         node-version: ${{ steps.resolve.outputs.node-range }}
 
     - id: install
@@ -293,7 +293,7 @@ runs:
       if: steps.agent-system.outputs.bun-version != ''
       uses: $/setup-bun
       with:
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
         bun-version: ${{ steps.agent-system.outputs.bun-version }}
 
     - id: orchestrate

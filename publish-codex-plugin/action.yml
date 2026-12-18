@@ -103,7 +103,7 @@ runs:
       if: ${{ inputs.dependency-policy == 'include-production' }}
       uses: $/setup-bun
       with:
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
         working-directory: ${{ inputs.plugin-directory }}
         bun-version: ${{ inputs.bun-version }}
 

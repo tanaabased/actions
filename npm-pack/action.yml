@@ -42,7 +42,7 @@ runs:
     - name: Set up Node.js
       uses: $/setup-node
       with:
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
         working-directory: ${{ inputs.package-directory }}
         node-version: ${{ inputs.node-version }}
 

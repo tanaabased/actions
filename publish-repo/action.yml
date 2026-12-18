@@ -100,7 +100,7 @@ runs:
       with:
         bun-version: ${{ inputs.bun-version }}
         working-directory: ${{ inputs.root }}
-        debug: ${{ inputs.debug }}
+        debug: ${{ steps.debug.outputs.enabled }}
 
     - id: publish
       name: Prepare and synchronize release
