@@ -186,9 +186,9 @@ runs:
         }
 
         const latestTag = resolveInput(
-          'latest-tag', 'stable-tag', 'LATEST_TAG', 'LEGACY_STABLE_TAG', 'latest');
+          'latest-tag', 'stable-tag', 'LATEST_TAG', 'LEGACY_STABLE_TAG', 'latest').trim();
         const edgeTag = resolveInput(
-          'edge-tag', 'prerelease-tag', 'EDGE_TAG', 'LEGACY_PRERELEASE_TAG', 'edge');
+          'edge-tag', 'prerelease-tag', 'EDGE_TAG', 'LEGACY_PRERELEASE_TAG', 'edge').trim();
         const syncEdgeTag = resolveInput(
           'sync-edge-tag', 'update-prerelease-tag-on-stable',
           'SYNC_EDGE_TAG', 'LEGACY_SYNC_EDGE_TAG', 'true');
@@ -207,7 +207,7 @@ runs:
           : releaseType === 'stable' ? [latestTag, edgeTag] : [edgeTag];
         const [channel] = tags;
         const promoteBoth = tags.length === 2;
-        if (!channel) {
+        if (!latestTag || !edgeTag) {
           throw new Error('npm distribution tag must not be empty');
         }
 

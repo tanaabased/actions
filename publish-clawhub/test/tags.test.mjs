@@ -124,10 +124,19 @@ test('explicit tags override automatic selection without querying GitHub', () =>
   assert.equal(result.tags, 'preview,stable');
 });
 
+test('GitHub prereleases preserve explicit non-stable ClawHub tags', () => {
+  const explicit = 'edge,preview';
+  const result = resolve({ event: 'release', prerelease: true, explicit });
+  assert.equal(result.status, 0, result.stderr);
+  checkPublication(result.tags, explicit);
+});
+
 test('explicit tags cannot promote latest on GitHub prereleases', () => {
-  const result = resolve({ event: 'release', prerelease: true, explicit: 'edge, latest' });
-  assert.notEqual(result.status, 0);
-  assert.equal(result.tags, '');
+  for (const explicit of ['edge, latest', 'edge,LATEST', 'preview, LaTeSt ,edge', ' , ']) {
+    const result = resolve({ event: 'release', prerelease: true, explicit });
+    assert.notEqual(result.status, 0, explicit);
+    assert.equal(result.tags, '');
+  }
 });
 
 test('missing or unresolved authoritative release status fails closed', () => {

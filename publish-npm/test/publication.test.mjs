@@ -332,13 +332,17 @@ test('regular non-Latest GitHub release preserves both npm channels', () => {
   assert.equal(result.calls[0][4], 'release-1234');
 });
 
-test('GitHub prereleases cannot promote npm latest through edge-tag', () => {
-  const result = runPublication({
-    release: { isLatest: false, isPrerelease: true },
-    inputs: { 'edge-tag': 'latest' },
-  });
-  assert.notEqual(result.status, 0);
-  assert.deepEqual(result.calls, []);
+test('GitHub prereleases cannot promote stable npm tags through edge-tag', () => {
+  for (const inputs of [
+    { 'edge-tag': 'latest' },
+    { 'edge-tag': ' latest ' },
+    { 'edge-tag': '   ' },
+    { 'latest-tag': ' recommended ', 'edge-tag': 'recommended' },
+  ]) {
+    const result = runPublication({ release: { isLatest: false, isPrerelease: true }, inputs });
+    assert.deepEqual(result.calls, []);
+    assert.notEqual(result.status, 0);
+  }
 });
 
 test('missing GitHub release status fails before publication', () => {

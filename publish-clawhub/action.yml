@@ -143,10 +143,12 @@ runs:
         if [[ -z "$tags" && "$GITHUB_EVENT_NAME" == 'release' ]]; then
           tags="$(node -e 'process.stdout.write(require(process.argv[1]).registryTags().join(","))' "$GITHUB_ACTION_PATH/../.lib/release-tags.cjs")"
         elif [[ "$GITHUB_EVENT_NAME" == 'release' && "$PRERELEASE" == 'true' ]]; then
-          if [[ ",${tags//[[:space:]]/}," == *,latest,* ]]; then
-            echo "::error::Prereleases cannot move latest"
-            exit 1
-          fi
+          node <<'NODE'
+        const tags = process.env.EXPLICIT_TAGS.split(',').map(tag => tag.trim().toLowerCase());
+        if (!tags.some(Boolean) || tags.includes('latest')) {
+          throw new Error('Prereleases require explicit tags other than latest');
+        }
+        NODE
         fi
 
         echo "tags=$tags" >> "$GITHUB_OUTPUT"
