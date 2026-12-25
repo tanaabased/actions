@@ -132,27 +132,21 @@ runs:
         GH_TOKEN: ${{ github.token }}
         GITHUB_EVENT_NAME: ${{ github.event_name }}
         GITHUB_SERVER_URL: ${{ github.server_url }}
+        RELEASE_ID: ${{ github.event.release.id }}
         RELEASE_NODE_ID: ${{ github.event.release.node_id }}
+        PRERELEASE: ${{ github.event.release.prerelease }}
         EXPLICIT_TAGS: ${{ inputs.tags }}
       run: |
         set -euo pipefail
 
         tags="$EXPLICIT_TAGS"
         if [[ -z "$tags" && "$GITHUB_EVENT_NAME" == 'release' ]]; then
-          if [[ -z "$RELEASE_NODE_ID" ]]; then
-            echo "::error::release event is missing its GitHub node ID"
+          tags="$(node -e 'process.stdout.write(require(process.argv[1]).registryTags().join(","))' "$GITHUB_ACTION_PATH/../.lib/release-tags.cjs")"
+        elif [[ "$GITHUB_EVENT_NAME" == 'release' && "$PRERELEASE" == 'true' ]]; then
+          if [[ ",${tags//[[:space:]]/}," == *,latest,* ]]; then
+            echo "::error::Prereleases cannot move latest"
             exit 1
           fi
-          query='query($id: ID!) { node(id: $id) { __typename ... on Release { isLatest isPrerelease } } }'
-          if ! response="$(gh api graphql --hostname "$(node -p 'new URL(process.argv[1]).host' "$GITHUB_SERVER_URL")" -f "query=$query" -F "id=$RELEASE_NODE_ID")"; then
-            echo "::error::Unable to resolve authoritative GitHub release status"
-            exit 1
-          fi
-          if ! promote_both="$(RESPONSE="$response" node -e 'const r=JSON.parse(process.env.RESPONSE);const s=r.data?.node;if(r.errors?.length||s?.__typename!=="Release"||typeof s.isLatest!=="boolean"||typeof s.isPrerelease!=="boolean")process.exit(1);process.stdout.write(String(s.isLatest&&!s.isPrerelease))')"; then
-            echo "::error::GitHub did not return a valid release status"
-            exit 1
-          fi
-          if [[ "$promote_both" == true ]]; then tags='latest,edge'; else tags='edge'; fi
         fi
 
         echo "tags=$tags" >> "$GITHUB_OUTPUT"

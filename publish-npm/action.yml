@@ -28,7 +28,7 @@ inputs:
     description: Distribution tag used for GitHub Latest releases or stable SemVer fallback.
     required: false
   edge-tag:
-    description: Distribution tag used for other releases or prerelease SemVer fallback.
+    description: Distribution tag used for GitHub prereleases or prerelease SemVer fallback.
     required: false
   sync-edge-tag:
     description: Move the edge tag after a latest-tag publication.
@@ -148,6 +148,7 @@ runs:
         LEGACY_PRERELEASE_TAG: ${{ inputs.prerelease-tag }}
         LEGACY_STABLE_TAG: ${{ inputs.stable-tag }}
         LEGACY_SYNC_EDGE_TAG: ${{ inputs.update-prerelease-tag-on-stable }}
+        RELEASE_ID: ${{ github.event.release.id }}
         RELEASE_NODE_ID: ${{ github.event.release.node_id }}
         SYNC_EDGE_TAG: ${{ inputs.sync-edge-tag }}
         TARBALL: ${{ inputs.tarball }}
@@ -170,9 +171,9 @@ runs:
         )
 
         METADATA_JSON="$metadata_json" TARBALL_PATH="$tarball_path" node <<'NODE' >> "$GITHUB_OUTPUT"
-        const { execFileSync } = require('node:child_process');
         const fs = require('node:fs');
         const path = require('node:path');
+        const { registryTags } = require(path.join(process.env.GITHUB_ACTION_PATH, '../.lib/release-tags.cjs'));
         const { parsePackResult } = require(path.join(process.env.GITHUB_ACTION_PATH, '../.lib/pack-result.cjs'));
 
         function resolveInput(preferredName, legacyName, preferredEnv, legacyEnv, fallback) {
@@ -201,24 +202,11 @@ runs:
         }
 
         const releaseType = version.split('+', 1)[0].includes('-') ? 'prerelease' : 'stable';
-        let promoteBoth = releaseType === 'stable';
-        if (process.env.GITHUB_EVENT_NAME === 'release') {
-          if (!process.env.RELEASE_NODE_ID) {
-            throw new Error('release event is missing its GitHub node ID');
-          }
-          const query = 'query($id: ID!) { node(id: $id) { __typename ... on Release { isLatest isPrerelease } } }';
-          const response = JSON.parse(execFileSync('gh', [
-            'api', 'graphql', '--hostname', new URL(process.env.GITHUB_SERVER_URL).host,
-            '-f', `query=${query}`, '-F', `id=${process.env.RELEASE_NODE_ID}`,
-          ], { encoding: 'utf8' }));
-          const release = response.data?.node;
-          if (response.errors?.length || release?.__typename !== 'Release' ||
-              typeof release.isLatest !== 'boolean' || typeof release.isPrerelease !== 'boolean') {
-            throw new Error('GitHub did not return a valid release status');
-          }
-          promoteBoth = release.isLatest && !release.isPrerelease;
-        }
-        const channel = promoteBoth ? latestTag : edgeTag;
+        const tags = process.env.GITHUB_EVENT_NAME === 'release'
+          ? registryTags(latestTag, edgeTag)
+          : releaseType === 'stable' ? [latestTag, edgeTag] : [edgeTag];
+        const [channel] = tags;
+        const promoteBoth = tags.length === 2;
         if (!channel) {
           throw new Error('npm distribution tag must not be empty');
         }

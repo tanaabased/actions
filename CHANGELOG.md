@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+- Fixed `publish-npm` and `publish-clawhub` defaults so maintenance releases leave `latest` and `edge` untouched. Catalog prereleases now move only `v<major>-edge`; Latest moves both rolling tags for that major. [#86](https://github.com/tanaabased/actions/issues/86)
+
 ## v1.3.0 - [December 15, 2026](https://github.com/tanaabased/actions/releases/tag/v1.3.0)
 
 - Added `export-env` to `setup-openclaw`. Set it to `true` for state, config and OAuth paths in later steps, or list variable names one per line. [#84](https://github.com/tanaabased/actions/issues/84)

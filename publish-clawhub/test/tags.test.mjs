@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 const action = readFileSync(new URL('../action.yml', import.meta.url), 'utf8');
@@ -21,6 +22,7 @@ function resolve({
   response = '',
   ghStatus = '0',
   explicit = '',
+  prerelease = false,
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'clawhub-tags-'));
   try {
@@ -39,7 +41,10 @@ function resolve({
         GITHUB_OUTPUT: join(directory, 'output'),
         GITHUB_EVENT_NAME: event,
         GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_ACTION_PATH: fileURLToPath(new URL('..', import.meta.url)),
+        RELEASE_ID: '1234',
         RELEASE_NODE_ID: nodeId,
+        PRERELEASE: String(prerelease),
         EXPLICIT_TAGS: explicit,
         GH_RESPONSE: response,
         GH_STATUS: ghStatus,
@@ -59,10 +64,40 @@ function release(isLatest, isPrerelease) {
   return JSON.stringify({ data: { node: { __typename: 'Release', isLatest, isPrerelease } } });
 }
 
+function checkPublication(tags, expected) {
+  const published = spawnSync(
+    'bash',
+    ['-c', 'clawhub() { printf "%s\\n" "$@"; }\n' + publishScript],
+    {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        TARBALL_PATH: 'fixture.tgz',
+        OWNER: 'fixture',
+        SOURCE_REPO: 'fixture/plugin',
+        SOURCE_COMMIT: 'fixture-commit',
+        DRY_RUN: 'true',
+        TAGS: tags,
+      },
+    },
+  );
+  assert.equal(published.status, 0, published.stderr);
+  const args = published.stdout.trimEnd().split('\n');
+  assert.ok(args.includes('--dry-run'));
+  const tagIndex = args.indexOf('--tags');
+  if (expected) {
+    assert.notEqual(tagIndex, -1);
+    assert.equal(args[tagIndex + 1], expected);
+  } else {
+    assert.equal(tagIndex, -1);
+  }
+}
+
 test('GitHub release status selects ClawHub tags', () => {
   for (const [latest, prerelease, expected] of [
     [true, false, 'latest,edge'],
-    [false, false, 'edge'],
+    [false, false, 'release-1234'],
+    [false, true, 'edge'],
     [true, true, 'edge'],
   ]) {
     const result = resolve({
@@ -71,7 +106,7 @@ test('GitHub release status selects ClawHub tags', () => {
       response: release(latest, prerelease),
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.tags, expected);
+    checkPublication(result.tags, expected);
   }
 });
 
@@ -79,32 +114,7 @@ test('outside release events the CLI receives only explicitly supplied tags', ()
   for (const explicit of ['', 'edge']) {
     const result = resolve({ explicit });
     assert.equal(result.status, 0, result.stderr);
-    const published = spawnSync(
-      'bash',
-      ['-c', 'clawhub() { printf "%s\\n" "$@"; }\n' + publishScript],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          TARBALL_PATH: 'fixture.tgz',
-          OWNER: 'fixture',
-          SOURCE_REPO: 'fixture/plugin',
-          SOURCE_COMMIT: 'fixture-commit',
-          DRY_RUN: 'true',
-          TAGS: result.tags,
-        },
-      },
-    );
-    assert.equal(published.status, 0, published.stderr);
-    const args = published.stdout.trimEnd().split('\n');
-    assert.ok(args.includes('--dry-run'));
-    const tagIndex = args.indexOf('--tags');
-    if (explicit) {
-      assert.notEqual(tagIndex, -1);
-      assert.equal(args[tagIndex + 1], explicit);
-    } else {
-      assert.equal(tagIndex, -1);
-    }
+    checkPublication(result.tags, explicit);
   }
 });
 
@@ -112,6 +122,12 @@ test('explicit tags override automatic selection without querying GitHub', () =>
   const result = resolve({ event: 'release', explicit: 'preview,stable' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.tags, 'preview,stable');
+});
+
+test('explicit tags cannot promote latest on GitHub prereleases', () => {
+  const result = resolve({ event: 'release', prerelease: true, explicit: 'edge, latest' });
+  assert.notEqual(result.status, 0);
+  assert.equal(result.tags, '');
 });
 
 test('missing or unresolved authoritative release status fails closed', () => {

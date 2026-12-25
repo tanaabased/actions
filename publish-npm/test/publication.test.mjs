@@ -123,6 +123,7 @@ function runPublication({
   const inspected = runStep('Inspect tarball', {
     PACKED_VERSION: version,
     GITHUB_EVENT_NAME: release ? 'release' : 'push',
+    RELEASE_ID: '1234',
     RELEASE_NODE_ID: release ? 'fixture-release-id' : '',
     GH_RESPONSE: release
       ? JSON.stringify({
@@ -323,12 +324,21 @@ test('tarball inspection rejects invalid sync-edge-tag', () => {
   assert.match(result.stderr, /sync-edge-tag must be true or false/);
 });
 
-test('regular non-Latest GitHub release preserves npm latest', () => {
+test('regular non-Latest GitHub release preserves both npm channels', () => {
   const result = runPublication({ release: { isLatest: false, isPrerelease: false }, token: '' });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.output.channel, 'edge');
+  assert.equal(result.output.channel, 'release-1234');
   assert.equal(result.calls.length, 1);
-  assert.equal(result.calls[0][4], 'edge');
+  assert.equal(result.calls[0][4], 'release-1234');
+});
+
+test('GitHub prereleases cannot promote npm latest through edge-tag', () => {
+  const result = runPublication({
+    release: { isLatest: false, isPrerelease: true },
+    inputs: { 'edge-tag': 'latest' },
+  });
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(result.calls, []);
 });
 
 test('missing GitHub release status fails before publication', () => {
