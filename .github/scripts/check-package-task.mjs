@@ -38,6 +38,7 @@ const expected = [
   '.lib/agent-system/source-version.mjs',
   '.lib/secret-service.sh',
   '.lib/pack-result.cjs',
+  '.lib/release-tags.cjs',
   '.lib/resolve-debug.sh',
   '.lib/resolve-runtime.mjs',
   '.lib/resolve-package.mjs',

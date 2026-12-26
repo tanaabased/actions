@@ -24,11 +24,13 @@ Live publication waits for ClawHub’s security checks and publication result.
 
 Store a ClawHub token with publisher access to `owner` in a GitHub Actions secret.
 
-On a GitHub release event, the default tags are `latest,edge` for a Latest
-non-prerelease release and `edge` for other releases. The workflow needs
-`contents: read` to check release status. Outside release events, omitting
-`tags` uses the ClawHub CLI default (currently `latest`). Set `tags: edge`
-to publish a manual preview. Explicit tags take precedence on any event.
+GitHub Latest publishes to `latest,edge`. Prereleases publish only to `edge`.
+Regular releases without Latest use `release-<GitHub release ID>` so neither channel moves.
+Grant `contents: read` for automatic selection. Explicit `tags` override defaults,
+but prereleases cannot target `latest`.
+
+Outside release events, omitting `tags` uses ClawHub’s CLI default (currently
+`latest`). Set `tags: edge` for manual previews.
 
 ```yaml
 - uses: actions/checkout@v7

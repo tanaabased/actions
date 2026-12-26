@@ -53,15 +53,16 @@ steps:
 | `registry-token`    | No       | —                            | Token for publication and channel syncing when the registry requires token authentication.                  |
 | `channel-token`     | No       | —                            | Deprecated in v1. Overrides the token for channel syncing only. Use trusted publishing or `registry-token`. |
 | `latest-tag`        | No       | `latest`                     | Distribution tag for GitHub Latest releases or stable SemVer fallback.                                      |
-| `edge-tag`          | No       | `edge`                       | Distribution tag for other releases or prerelease SemVer fallback.                                          |
+| `edge-tag`          | No       | `edge`                       | Distribution tag for GitHub prereleases or prerelease SemVer fallback.                                      |
 | `sync-edge-tag`     | No       | `true`                       | Also move `edge-tag` after a `latest-tag` publication.                                                      |
 | `access`            | No       | `public`                     | Access passed to `npm publish`; leave empty for registry defaults.                                          |
 | `working-directory` | No       | `${{ github.workspace }}`    | Project directory for runtime discovery.                                                                    |
 | `node-version`      | No       | `auto`                       | [Project discovery](../setup-node/README.md) or explicit Node version.                                      |
 | `npm-version`       | No       | `^11.21.0`                   | npm version range installed for publication.                                                                |
 
-A GitHub Latest release without a prerelease flag publishes to `latest-tag` and syncs
-`edge-tag` unless `sync-edge-tag: false`. Other releases update only `edge-tag`.
+GitHub Latest publishes to `latest-tag` and syncs `edge-tag` unless `sync-edge-tag: false`.
+GitHub prereleases update only `edge-tag`, which must differ from `latest-tag` and `latest`.
+Regular releases without Latest use `release-<GitHub release ID>` so neither channel moves.
 Outside release events, prerelease versions use `edge-tag` and stable versions use `latest-tag`.
 
 Debug enables verbose npm output.

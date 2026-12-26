@@ -53,8 +53,24 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: Resolve rolling tags
+        id: rolling
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_ENTERPRISE_TOKEN: ${{ github.token }}
+          RELEASE_NODE_ID: ${{ github.event.release.node_id }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const { releaseTags } = require('./.lib/release-tags.cjs');
+          const match = /^v?(0|[1-9]\d*)\./.exec(process.env.RELEASE_TAG);
+          if (!match) throw new Error('Cannot determine major version from release tag');
+          const major = `v${match[1]}`;
+          const tags = releaseTags(major, `${major}-edge`);
+          process.stdout.write(`tags<<EOF\n${tags.join('\n')}\nEOF\n`);
+          NODE
       - name: Publish repository
         uses: ./publish-repo
         with:
-          sync-tags: v1
+          sync-tags: ${{ steps.rolling.outputs.tags }}
           sync-token: ${{ secrets.TANAAB_COAXIUM_INJECTOR }}
