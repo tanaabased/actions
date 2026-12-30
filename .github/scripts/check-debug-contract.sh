@@ -83,7 +83,11 @@ export DRY_RUN=true PACKAGE_DIRECTORY="$test_root/missing" TARBALL="$test_root/m
 export RELEASE_DATE=invalid DEPENDENCY_POLICY=exclude-node-modules ARCHIVE_NAME=fixture.tar.gz
 export PLUGIN_DIRECTORY="$test_root/missing" RELEASE_TAG=fixture REPOSITORY=fixture/fixture
 export PACKAGE_JSON=missing.json PACKAGE_FIELD='' VERSION_SPEC=auto
-if [[ "$action_name" == setup-openclaw ]]; then VERSION_SPEC=invalid; fi
+if [[ "$action_name" == setup-openclaw ]]; then
+  VERSION_SPEC=invalid
+  unset OPENCLAW_DEBUG_CODE_MODE OPENCLAW_DEBUG_MODEL_PAYLOAD OPENCLAW_DEBUG_MODEL_TRANSPORT
+  unset OPENCLAW_DEBUG_SSE OPENCLAW_LOG_LEVEL OPENCLAW_PLUGIN_LIFECYCLE_TRACE
+fi
 export COMMENT=fixture DESTINATION="$test_root/existing-key" BUILD_COMMAND=''
 export RUNTIME="${action_name#setup-}" RUNTIME_VERSION='' PROJECT_DIRECTORY="$test_root"
 export NEEDS_SECRET_SERVICE=invalid
@@ -93,6 +97,13 @@ export OWNER=fixture SOURCE_COMMIT=fixture SOURCE_REPO=fixture/fixture TAGS=edge
 if [[ "$action_name" == test-discovery ]]; then
   export PATTERNS='' GITHUB_EVENT_PATH="$test_root/event.json"
   echo '{}' > "$GITHUB_EVENT_PATH"
+fi
+
+if [[ "$action_name" == setup-openclaw ]]; then
+  DEBUG_INPUT=true OPENCLAW_LOG_LEVEL=warn OPENCLAW_DEBUG_SSE='' \
+    bash -eo pipefail "$test_root/debug.sh" > "$test_root/log" 2>&1
+  if grep -Eq '^(OPENCLAW_LOG_LEVEL|OPENCLAW_DEBUG_SSE)=' "$GITHUB_ENV"; then exit 1; fi
+  grep -Fxq 'OPENCLAW_DEBUG_CODE_MODE=1' "$GITHUB_ENV"
 fi
 
 baseline_status=''
@@ -111,7 +122,17 @@ for setting in auto true false; do
       test ! -s "$test_root/log"
     fi
     if [[ "$action_name" == setup-openclaw ]]; then
-      test "$(cat "$GITHUB_ENV")" = "SETUP_OPENCLAW_DEBUG=$enabled"
+      grep -Fxq "SETUP_OPENCLAW_DEBUG=$enabled" "$GITHUB_ENV"
+      if [[ "$enabled" == true ]]; then
+        grep -Fxq 'OPENCLAW_DEBUG_CODE_MODE=1' "$GITHUB_ENV"
+        grep -Fxq 'OPENCLAW_DEBUG_MODEL_PAYLOAD=tools' "$GITHUB_ENV"
+        grep -Fxq 'OPENCLAW_DEBUG_MODEL_TRANSPORT=1' "$GITHUB_ENV"
+        grep -Fxq 'OPENCLAW_DEBUG_SSE=events' "$GITHUB_ENV"
+        grep -Fxq 'OPENCLAW_LOG_LEVEL=debug' "$GITHUB_ENV"
+        grep -Fxq 'OPENCLAW_PLUGIN_LIFECYCLE_TRACE=1' "$GITHUB_ENV"
+      else
+        test "$(cat "$GITHUB_ENV")" = "SETUP_OPENCLAW_DEBUG=false"
+      fi
     else
       test ! -s "$GITHUB_ENV"
     fi

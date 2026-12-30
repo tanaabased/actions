@@ -183,7 +183,21 @@ A helper cannot update its parent shell's environment. After overriding a profil
 or state directory, pass that context to subsequent commands in the same shell.
 Gateway and diagnostic helpers read the saved profile/workspace, including after
 a workspace change in Leia; explicit flags take precedence.
-An explicit non-empty `OPENCLAW_LOG_LEVEL` also takes precedence over the helper's
+
+When `debug` resolves to `true`, later steps in this job get these defaults
+regardless of `export-env`. Only unset variables get defaults. Set overrides
+at job level to keep them across steps. With debugging off, all six stay untouched.
+
+```sh
+OPENCLAW_DEBUG_CODE_MODE=1
+OPENCLAW_DEBUG_MODEL_PAYLOAD=tools
+OPENCLAW_DEBUG_MODEL_TRANSPORT=1
+OPENCLAW_DEBUG_SSE=events
+OPENCLAW_LOG_LEVEL=debug
+OPENCLAW_PLUGIN_LIFECYCLE_TRACE=1
+```
+
+Explicit non-empty `OPENCLAW_LOG_LEVEL` takes precedence over each helper's
 debug setting; otherwise helpers select `debug` or `warn` from that setting.
 
 ## CLI commands

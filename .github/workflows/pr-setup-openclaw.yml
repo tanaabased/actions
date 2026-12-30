@@ -53,6 +53,17 @@ jobs:
 
           test "$RESOLVED_VERSION" = '2026.9.3'
           test "$SETUP_OPENCLAW_DEBUG" = "$EXPECTED_DEBUG"
+          if [[ "$EXPECTED_DEBUG" == true ]]; then
+            test "$OPENCLAW_DEBUG_CODE_MODE" = 1
+            test "$OPENCLAW_DEBUG_MODEL_PAYLOAD" = tools
+            test "$OPENCLAW_DEBUG_MODEL_TRANSPORT" = 1
+            test "$OPENCLAW_DEBUG_SSE" = events
+            test "$OPENCLAW_LOG_LEVEL" = debug
+            test "$OPENCLAW_PLUGIN_LIFECYCLE_TRACE" = 1
+          else
+            test -z "${OPENCLAW_DEBUG_CODE_MODE+x}${OPENCLAW_DEBUG_MODEL_PAYLOAD+x}${OPENCLAW_DEBUG_MODEL_TRANSPORT+x}"
+            test -z "${OPENCLAW_DEBUG_SSE+x}${OPENCLAW_LOG_LEVEL+x}${OPENCLAW_PLUGIN_LIFECYCLE_TRACE+x}"
+          fi
           test "$(command -v openclaw)" = "$EXECUTABLE_PATH"
           test "$(command -v openclaw-setup)" = "$HELPER_PATH/openclaw-setup"
           test "$(command -v openclaw-gateway)" = "$HELPER_PATH/openclaw-gateway"

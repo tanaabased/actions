@@ -3,7 +3,7 @@ description: Install OpenClaw and prepare its test harness through shared helper
 
 inputs:
   debug:
-    description: Action and helper verbosity; auto follows RUNNER_DEBUG=1.
+    description: Setup, helper and later OpenClaw diagnostics; auto follows RUNNER_DEBUG=1.
     required: false
     default: auto
   version:
@@ -133,7 +133,21 @@ runs:
         effective_debug="$(bash "$GITHUB_ACTION_PATH/../.lib/resolve-debug.sh" "$DEBUG_INPUT")"
         echo "enabled=$effective_debug" >> "$GITHUB_OUTPUT"
         echo "SETUP_OPENCLAW_DEBUG=$effective_debug" >> "$GITHUB_ENV"
-        [[ "$effective_debug" != 'true' ]] || echo 'Diagnostics enabled for OpenClaw setup and exported helpers.'
+        if [[ "$effective_debug" == true ]]; then
+          echo 'Diagnostics enabled for OpenClaw setup, helpers and later steps.'
+          for setting in \
+            OPENCLAW_DEBUG_CODE_MODE=1 \
+            OPENCLAW_DEBUG_MODEL_PAYLOAD=tools \
+            OPENCLAW_DEBUG_MODEL_TRANSPORT=1 \
+            OPENCLAW_DEBUG_SSE=events \
+            OPENCLAW_LOG_LEVEL=debug \
+            OPENCLAW_PLUGIN_LIFECYCLE_TRACE=1; do
+            name="${setting%%=*}"
+            if [[ -z "${!name+x}" ]]; then
+              echo "$setting" >> "$GITHUB_ENV"
+            fi
+          done
+        fi
 
     - id: resolve
       name: Resolve OpenClaw version and runtime
