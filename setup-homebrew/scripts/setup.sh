@@ -45,6 +45,6 @@ echo 'HOMEBREW_NO_AUTO_UPDATE=1' >> "$GITHUB_ENV"
 # Bash 3 treats an empty array as unset under nounset.
 if (( ${#files[@]} )); then
   for file in "${files[@]}"; do
-    brew bundle install --file="$file" --no-upgrade
+    brew bundle install --file="./$file" --no-upgrade
   done
 fi

@@ -36,7 +36,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           install -m 755 setup-homebrew/test/fixture/brew "$RUNNER_TEMP/bin/brew"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          touch 'second [file]' fail
+          touch 'second [file]' fail ./-
       - uses: ./setup-homebrew
       - uses: ./setup-homebrew
         with:
@@ -48,15 +48,17 @@ jobs:
             Brewfile
 
             second [file]
+            -
       - name: Check refresh count and installation order
         run: |
           diff -u - "$RUNNER_TEMP/calls" <<'EXPECTED'
           refresh
           refresh
-          --file=Brewfile
+          --file=./Brewfile
           refresh
-          --file=Brewfile
-          --file=second [file]
+          --file=./Brewfile
+          --file=./second [file]
+          --file=./-
           EXPECTED
           : > "$RUNNER_TEMP/calls"
       - id: missing
@@ -82,5 +84,5 @@ jobs:
           test "${{ steps.failed.outcome }}" = failure
           diff -u - "$RUNNER_TEMP/calls" <<'EXPECTED'
           refresh
-          --file=fail
+          --file=./fail
           EXPECTED
