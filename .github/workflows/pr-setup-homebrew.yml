@@ -1,0 +1,88 @@
+name: Test action / setup-homebrew
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  setup-homebrew:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify debug contract
+        run: bash .github/scripts/check-debug-contract.sh setup-homebrew
+      - name: Make implicit installation fail
+        run: echo 'abort "unrequested Brewfile"' > Brewfile
+      - uses: ./setup-homebrew
+      - name: Check the installed Homebrew in a later step
+        run: |
+          brew --version
+          prefix="$(brew --prefix)"
+          [[ ":$PATH:" == *":$prefix/bin:"* ]]
+          [[ ":$PATH:" == *":$prefix/sbin:"* ]]
+          test "$HOMEBREW_NO_AUTO_UPDATE" = 1
+      - name: Record commands with automatic updates disabled on entry
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 755 setup-homebrew/test/fixture/brew "$RUNNER_TEMP/bin/brew"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          touch 'second [file]' fail ./-
+      - uses: ./setup-homebrew
+      - uses: ./setup-homebrew
+        with:
+          brewfiles: Brewfile
+      - uses: ./setup-homebrew
+        with:
+          debug: true
+          brewfiles: |
+            Brewfile
+
+            second [file]
+            -
+      - name: Check refresh count and installation order
+        run: |
+          diff -u - "$RUNNER_TEMP/calls" <<'EXPECTED'
+          refresh
+          refresh
+          --file=./Brewfile
+          refresh
+          --file=./Brewfile
+          --file=./second [file]
+          --file=./-
+          EXPECTED
+          : > "$RUNNER_TEMP/calls"
+      - id: missing
+        continue-on-error: true
+        uses: ./setup-homebrew
+        with:
+          brewfiles: |
+            Brewfile
+            missing
+      - name: Check preflight
+        run: |
+          test "${{ steps.missing.outcome }}" = failure
+          test ! -s "$RUNNER_TEMP/calls"
+      - id: failed
+        continue-on-error: true
+        uses: ./setup-homebrew
+        with:
+          brewfiles: |
+            fail
+            Brewfile
+      - name: Check that the second install never ran
+        run: |
+          test "${{ steps.failed.outcome }}" = failure
+          diff -u - "$RUNNER_TEMP/calls" <<'EXPECTED'
+          refresh
+          --file=./fail
+          EXPECTED

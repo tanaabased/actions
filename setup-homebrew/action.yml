@@ -1,0 +1,34 @@
+name: Set up Homebrew
+description: Refresh the runner's Homebrew if needed and optionally install Brewfiles.
+
+inputs:
+  brewfiles:
+    description: Workspace-relative Brewfile paths, one per line.
+    required: false
+    default: ''
+  debug:
+    description: Enable diagnostics (auto follows RUNNER_DEBUG).
+    required: false
+    default: auto
+
+runs:
+  using: composite
+  steps:
+    - id: debug
+      name: Resolve debug mode
+      shell: bash
+      env:
+        DEBUG_INPUT: ${{ inputs.debug }}
+      run: |
+        effective_debug="$(bash "$GITHUB_ACTION_PATH/../.lib/resolve-debug.sh" "$DEBUG_INPUT")"
+        echo "enabled=$effective_debug" >> "$GITHUB_OUTPUT"
+        [[ "$effective_debug" != 'true' ]] || echo 'Diagnostics enabled for Homebrew setup.'
+
+    - id: setup
+      name: Prepare Homebrew and install requested Brewfiles
+      shell: bash
+      env:
+        BREWFILES: ${{ inputs.brewfiles }}
+        ACTION_DEBUG: ${{ steps.debug.outputs.enabled }}
+      run: |
+        bash "$GITHUB_ACTION_PATH/scripts/setup.sh"

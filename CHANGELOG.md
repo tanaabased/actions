@@ -1,5 +1,6 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+- Added `setup-homebrew` to prepare Homebrew and optionally install packages from Brewfiles in the order listed. [#91](https://github.com/tanaabased/actions/issues/91)
 - Fixed `setup-openclaw` so later steps inherit missing OpenClaw logging and tracing defaults when debugging is enabled. Explicit settings stay intact. [#89](https://github.com/tanaabased/actions/issues/89)
 
 ## v1.3.1 - [December 26, 2026](https://github.com/tanaabased/actions/releases/tag/v1.3.1)
