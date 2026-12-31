@@ -115,7 +115,7 @@ runs:
         sync-tags: ${{ inputs.sync-tags }}
         sync-token: ${{ inputs.dry-run == 'true' && 'unused' || inputs.sync-token }}
         sync-username: tanaabot
-        sync-verified: true
+        sync-verified: ${{ inputs.dry-run != 'true' }}
         update-files: CHANGELOG.md
         update-files-header: |
           ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
