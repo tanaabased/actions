@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+prefix="$(dirname "$(dirname "$0")")"
+if [[ "$1" == --prefix ]]; then
+  echo "$prefix"
+  exit 0
+fi
+
+[[ ":$PATH:" == *":$prefix/sbin:"* ]]
+case "$1" in
+  update-if-needed)
+    [[ $# == 1 && "$HOMEBREW_NO_AUTO_UPDATE" == '' ]]
+    echo refresh >> "$RUNNER_TEMP/calls"
+    ;;
+  bundle)
+    [[ $# == 4 && "$2" == install && "$3" == --file=* && "$4" == --no-upgrade ]]
+    [[ "$HOMEBREW_NO_AUTO_UPDATE" == 1 ]]
+    echo "$3" >> "$RUNNER_TEMP/calls"
+    [[ "$3" != --file=fail ]]
+    ;;
+  *) exit 2 ;;
+esac

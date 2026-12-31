@@ -51,6 +51,7 @@ trap 'rm -rf "$test_root"' EXIT
 extract_run 'id: debug' > "$test_root/debug.sh"
 test -s "$test_root/debug.sh"
 case "$action_name" in
+  setup-homebrew) failure_step='id: setup'; failure_message='Expected a readable Brewfile'; export BREWFILES=missing ;;
   setup-node | setup-bun) failure_step='id: resolve'; failure_message='Runtime version in input must be a nonempty single-line string' ;;
   npm-pack) failure_step='id: pack'; failure_message='No such file or directory' ;;
   prepare-release | publish-repo) failure_step='id: release-date'; failure_message='release-date must be a valid date' ;;
